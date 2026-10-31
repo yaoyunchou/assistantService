@@ -1,0 +1,378 @@
+[
+  {
+    "text": "存到桌面 共关联9家店铺 大鱼精选数码 主账号",
+    "tag": "DIV",
+    "href": "",
+    "cls": "flex align-center menu-item",
+    "x": 1146,
+    "y": 7
+  },
+  {
+    "text": "大鱼精选数码 主账号",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-cDvRoM hahri",
+    "x": 1768,
+    "y": 7
+  },
+  {
+    "text": "大鱼精选数码 主账号",
+    "tag": "DIV",
+    "href": "",
+    "cls": "desc-block",
+    "x": 1800,
+    "y": 9
+  },
+  {
+    "text": "大鱼精选数码",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-kAycRU kRJjHz dc-name",
+    "x": 1800,
+    "y": 9
+  },
+  {
+    "text": "订单管理",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-cPrQrU jBCLYH",
+    "x": 271,
+    "y": 11
+  },
+  {
+    "text": "存到桌面",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-dIHSjW fypwKS",
+    "x": 1506,
+    "y": 11
+  },
+  {
+    "text": "共关联9家店铺",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-cYYudL jtViQa",
+    "x": 1608,
+    "y": 11
+  },
+  {
+    "text": "存到桌面",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 1539,
+    "y": 12
+  },
+  {
+    "text": "首页",
+    "tag": "DIV",
+    "href": "",
+    "cls": "menu-item",
+    "x": 203,
+    "y": 15
+  },
+  {
+    "text": "共关联9家店铺",
+    "tag": "DIV",
+    "href": "",
+    "cls": "logos",
+    "x": 1629,
+    "y": 17
+  },
+  {
+    "text": "官方ERP",
+    "tag": "DIV",
+    "href": "",
+    "cls": "title",
+    "x": 125,
+    "y": 19
+  },
+  {
+    "text": "主账号",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-kAycRU kRJjHz dc-code",
+    "x": 1800,
+    "y": 27
+  },
+  {
+    "text": "订单",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 62
+  },
+  {
+    "text": "待办事项 更新时间：2026-10-29 12:09:02",
+    "tag": "DIV",
+    "href": "",
+    "cls": "flex justify-between",
+    "x": 102,
+    "y": 92
+  },
+  {
+    "text": "待办事项",
+    "tag": "DIV",
+    "href": "",
+    "cls": "MmsUiBlockTitle___wrapper___3kcbt2-98-0",
+    "x": 102,
+    "y": 92
+  },
+  {
+    "text": "更新时间：2026-10-29 12:09:02",
+    "tag": "DIV",
+    "href": "",
+    "cls": "update-time",
+    "x": 1601,
+    "y": 94
+  },
+  {
+    "text": "订单",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 96
+  },
+  {
+    "text": "您有0条异常订单待处理",
+    "tag": "DIV",
+    "href": "",
+    "cls": "notification__top",
+    "x": 1912,
+    "y": 100
+  },
+  {
+    "text": "云打印异常预警，请及时处理 新增条云打印异常，请及时处理",
+    "tag": "DIV",
+    "href": "",
+    "cls": "notification__top",
+    "x": 1912,
+    "y": 100
+  },
+  {
+    "text": "售后",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 122
+  },
+  {
+    "text": "待审核",
+    "tag": "DIV",
+    "href": "",
+    "cls": "todo-item__title",
+    "x": 128,
+    "y": 148
+  },
+  {
+    "text": "售后",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 156
+  },
+  {
+    "text": "1件",
+    "tag": "DIV",
+    "href": "",
+    "cls": "todo-item__value",
+    "x": 128,
+    "y": 168
+  },
+  {
+    "text": "采购",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 182
+  },
+  {
+    "text": "件",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "todo-item__unit text-dotted",
+    "x": 149,
+    "y": 196
+  },
+  {
+    "text": "采购",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 216
+  },
+  {
+    "text": "库存",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 242
+  },
+  {
+    "text": "库存",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 276
+  },
+  {
+    "text": "数据看板 更新时间：2026-10-29 12:09:03",
+    "tag": "DIV",
+    "href": "",
+    "cls": "flex justify-between",
+    "x": 102,
+    "y": 294
+  },
+  {
+    "text": "数据看板",
+    "tag": "DIV",
+    "href": "",
+    "cls": "MmsUiBlockTitle___wrapper___3kcbt2-98-0",
+    "x": 102,
+    "y": 294
+  },
+  {
+    "text": "报表",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 302
+  },
+  {
+    "text": "今日&昨日销售订单 7 昨日18",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sc-fnLFuh dTcFIO",
+    "x": 102,
+    "y": 330
+  },
+  {
+    "text": "今日&昨日销售订单",
+    "tag": "DIV",
+    "href": "",
+    "cls": "title",
+    "x": 102,
+    "y": 330
+  },
+  {
+    "text": "报表",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 336
+  },
+  {
+    "text": "7 昨日18",
+    "tag": "DIV",
+    "href": "",
+    "cls": "sub-title",
+    "x": 102,
+    "y": 352
+  },
+  {
+    "text": "7",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "today-sale-count",
+    "x": 138,
+    "y": 352
+  },
+  {
+    "text": "商品",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 362
+  },
+  {
+    "text": "昨日18",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 167,
+    "y": 376
+  },
+  {
+    "text": "商品",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 396
+  },
+  {
+    "text": "销售金额(元)",
+    "tag": "DIV",
+    "href": "",
+    "cls": "left-title",
+    "x": 114,
+    "y": 406
+  },
+  {
+    "text": "设置",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 422
+  },
+  {
+    "text": "设置",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 456
+  },
+  {
+    "text": "教程",
+    "tag": "LI",
+    "href": "",
+    "cls": "nav-menu-group",
+    "x": 0,
+    "y": 482
+  },
+  {
+    "text": "教程",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 20,
+    "y": 516
+  },
+  {
+    "text": "软件下载",
+    "tag": "DIV",
+    "href": "",
+    "cls": "MmsUiBlockTitle___wrapper___3kcbt2-98-0",
+    "x": 102,
+    "y": 886
+  },
+  {
+    "text": "拼多多打印组件",
+    "tag": "DIV",
+    "href": "",
+    "cls": "flex align-center",
+    "x": 114,
+    "y": 934
+  },
+  {
+    "text": "拼多多打印组件",
+    "tag": "SPAN",
+    "href": "",
+    "cls": "",
+    "x": 154,
+    "y": 944
+  }
+]

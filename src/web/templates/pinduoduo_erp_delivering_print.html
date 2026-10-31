@@ -135,6 +135,12 @@ document.getElementById('print-ship-btn').addEventListener('click', async functi
         }
         out.style.display = 'block';
         let t = d.message || '';
+        if (d.delivered_sync) {
+            const ds = d.delivered_sync;
+            t += '\n\n【今日打印单同步】' + (ds.message || '');
+            if (ds.count != null) t += ' · ' + ds.count + ' 条';
+            if (ds.incomplete) t += ' · 未抓全';
+        }
         if (d.script_result && d.script_result.log) {
             t += '\n' + (d.script_result.log || []).join('\n');
         }

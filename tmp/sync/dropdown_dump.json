@@ -1,0 +1,1267 @@
+{
+  "nodes": [
+    {
+      "tag": "DIV",
+      "text": "订单管理\n店铺商品管理",
+      "tid": "",
+      "cls": "sc-cPrQrU jBCLYH",
+      "role": "",
+      "rect": [
+        271,
+        11,
+        1039,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "订单管理\n店铺商品管理",
+      "tid": "beast-core-tab",
+      "cls": "TAB_outerWrapper_5-184-0",
+      "role": "",
+      "rect": [
+        271,
+        11,
+        262,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "订单管理\n店铺商品管理",
+      "tid": "beast-core-tab-topWrapper",
+      "cls": "TAB_topWrapper_5-184-0  TAB_top_5-184-0 ",
+      "role": "",
+      "rect": [
+        271,
+        11,
+        262,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "订单管理\n店铺商品管理",
+      "tid": "",
+      "cls": "TAB_tabTopOuter_5-184-0",
+      "role": "",
+      "rect": [
+        271,
+        11,
+        262,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "订单管理\n店铺商品管理",
+      "tid": "beast-core-tab-top",
+      "cls": "TAB_tabContentInnerContainer_5-184-0",
+      "role": "",
+      "rect": [
+        271,
+        11,
+        262,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "店铺商品管理",
+      "tid": "beast-core-tab-itemLabel-custome",
+      "cls": "",
+      "role": "",
+      "rect": [
+        381,
+        11,
+        152,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "店铺商品管理",
+      "tid": "",
+      "cls": "sc-cbPkLH fyWNcr tab-item active",
+      "role": "",
+      "rect": [
+        381,
+        11,
+        152,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "共关联9家店铺",
+      "tid": "",
+      "cls": "sc-cYYudL jtViQa",
+      "role": "",
+      "rect": [
+        1608,
+        11,
+        144,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "共关联9家店铺",
+      "tid": "",
+      "cls": "sc-eFRbCa eRwUgY",
+      "role": "",
+      "rect": [
+        1620,
+        11,
+        132,
+        32
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "共关联9家店铺",
+      "tid": "",
+      "cls": "logos",
+      "role": "",
+      "rect": [
+        1629,
+        17,
+        114,
+        20
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "共关联9家店铺",
+      "tid": "",
+      "cls": "text  hover-text",
+      "role": "",
+      "rect": [
+        1629,
+        17,
+        92,
+        20
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码\n主账号",
+      "tid": "",
+      "cls": "sc-cDvRoM hahri",
+      "role": "",
+      "rect": [
+        1768,
+        7,
+        136,
+        40
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码\n主账号",
+      "tid": "",
+      "cls": "desc-block",
+      "role": "",
+      "rect": [
+        1800,
+        9,
+        88,
+        36
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "sc-kAycRU kRJjHz dc-name",
+      "role": "",
+      "rect": [
+        1800,
+        9,
+        88,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "店铺名称",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        249,
+        48,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "乐品小卖铺",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        303,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "乐品小卖铺",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        303,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        294,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        361,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        437,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        437,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        428,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        504,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        504,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        495,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        571,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        571,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        562,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        638,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        638,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        629,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        705,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        705,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        696,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        772,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        772,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        763,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        839,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        839,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        830,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        906,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        906,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        897,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        973,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        973,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        964,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1040,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1040,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1031,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1107,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1107,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1098,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1174,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1174,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1165,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1241,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1241,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1232,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1308,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1308,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1299,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1375,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1375,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1366,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1442,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1442,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1433,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1509,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1509,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1500,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1576,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1576,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1567,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1643,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1643,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1634,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1710,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1710,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1701,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1777,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1777,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1768,
+        60,
+        17
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "beast-core-ellipsis",
+      "cls": "",
+      "role": "",
+      "rect": [
+        196,
+        1844,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "DIV",
+      "text": "大鱼精选数码",
+      "tid": "",
+      "cls": "elli_outerWrapper_5-184-0 elli_lineClamp_5-184-0 beast-core-ellipsis-2",
+      "role": "",
+      "rect": [
+        196,
+        1844,
+        245,
+        18
+      ]
+    },
+    {
+      "tag": "SPAN",
+      "text": "多店铺铺货",
+      "tid": "",
+      "cls": "",
+      "role": "",
+      "rect": [
+        1652,
+        1835,
+        60,
+        17
+      ]
+    }
+  ],
+  "containers": [
+    {
+      "cls": "menu-item",
+      "role": "",
+      "text": "首页",
+      "visible": true
+    },
+    {
+      "cls": "flex align-center menu-item",
+      "role": "",
+      "text": "存到桌面 共关联9家店铺 大鱼精选数码 主账号",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-wrapper",
+      "role": "",
+      "text": "订单 售后 采购 库存 报表 商品 设置 教程",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "订单",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "售后",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "采购",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "库存",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "报表",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "商品",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "设置",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "nav-menu-group",
+      "role": "",
+      "text": "教程",
+      "visible": true
+    },
+    {
+      "cls": "[object SVGAnimatedString]",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "ST_headDropdownArrow_5-184-0  ",
+      "role": "",
+      "text": "",
+      "visible": true
+    },
+    {
+      "cls": "PT_outerWrapper_5-184-0 PP_outerWrapper_5-184-0 ST_dropdown_5-184-0 ST",
+      "role": "",
+      "text": "在售中 已下架 已删除",
+      "visible": true
+    },
+    {
+      "cls": "PT_portalMain_5-184-0 PP_dropdownMain_5-184-0 ST_dropdownMain_5-184-0",
+      "role": "",
+      "text": "在售中 已下架 已删除",
+      "visible": true
+    },
+    {
+      "cls": "ST_dropdownPanel_5-184-0 ",
+      "role": "listbox",
+      "text": "在售中 已下架 已删除",
+      "visible": true
+    },
+    {
+      "cls": "cIL_item_5-184-0 cIL_medium_5-184-0 cIL_active_5-184-0 cIL_highlight_5",
+      "role": "option",
+      "text": "在售中",
+      "visible": true
+    },
+    {
+      "cls": "cIL_item_5-184-0 cIL_medium_5-184-0 ST_itemRendererLabel_5-184-0",
+      "role": "option",
+      "text": "已下架",
+      "visible": true
+    },
+    {
+      "cls": "cIL_item_5-184-0 cIL_medium_5-184-0 ST_itemRendererLabel_5-184-0",
+      "role": "option",
+      "text": "已删除",
+      "visible": true
+    }
+  ]
+}

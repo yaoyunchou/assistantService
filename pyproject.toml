@@ -1,0 +1,25 @@
+[project]
+name = "assistant-service"
+version = "2.0.0"
+description = "如意助手 — Windows 桌面电商运营自动化助手"
+requires-python = ">=3.10"
+readme = "README.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -q --strict-markers"
+markers = [
+    "online: 需要外网或真实 API Key",
+    "playwright: 需要 Playwright 与 Chromium",
+    "integration: 集成测试，可能较慢",
+    "live_feishu: 需要飞书 app 凭证",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]

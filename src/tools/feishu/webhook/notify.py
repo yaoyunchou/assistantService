@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
@@ -97,6 +97,9 @@ def build_sync_notification_card(
     footer: Optional[str] = None,
     header_template: str = _DEFAULT_HEADER_TEMPLATE,
     custom_bot_keyword: Optional[str] = None,
+    urgent: bool = False,
+    card_type: str = 'task_report',
+    at_open_ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """
     构建「同步通知」交互式卡片 body（与 msg_type=interactive 一起 POST）。
@@ -112,9 +115,11 @@ def build_sync_notification_card(
     :param footer: 底栏备注，默认带发送时间
     :param header_template: 标题栏颜色主题
     :param custom_bot_keyword: 自定义机器人若启用「关键词」安全设置，整条消息需 **包含** 该词，否则会返回 code=19024。
+    :param at_open_ids: 可选 open_id 列表，正文首行插入 `<at id=ou_xxx></at>` 实现群消息 @ 提及（须由调用方解析工号后传入）。
     """
     time_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    footer_line = footer if footer is not None else f'发送时间 · {time_str} · 如意助手'
+    type_label = '登录加急' if urgent or card_type == 'login_urgent' else '任务报告'
+    footer_line = footer if footer is not None else f'类型 · {type_label} · {time_str} · 如意助手'
 
     kw = (custom_bot_keyword or '').strip()
     title_content = (system_title or '系统通知').strip()[:200]
@@ -125,12 +130,17 @@ def build_sync_notification_card(
     if kw and kw not in desc_body:
         desc_body = f'{kw}\n\n{desc_body}'
 
-    md_lines: List[str] = [
-        '**📌 同步说明**',
-        desc_body,
-    ]
-    if link_url:
-        md_lines.append(f'**🔗 链接**　[{link_text}]({link_url})')
+    section_title = '**📌 登录说明**' if urgent else '**📌 同步说明**'
+    md_lines: List[str] = []
+    if at_open_ids:
+        from tools.feishu.contact_lookup import build_at_mentions_md
+        at_line = build_at_mentions_md(at_open_ids)
+        if at_line:
+            md_lines.append(f'**请处理：** {at_line}')
+            logger.info('Webhook 卡片 @ 用户: %s', at_line)
+    md_lines.extend([section_title, desc_body])
+    if urgent and '请立即扫码' not in desc_body:
+        md_lines.insert(1, '**⏰ 请立即扫码登录，二维码约 2 分钟有效**')
 
     img_key_for_card: Optional[str] = None
     if image_base64 and str(image_base64).strip():
@@ -142,17 +152,20 @@ def build_sync_notification_card(
             if uploader and uploader.is_configured():
                 img_key_for_card = upload_image_get_img_key(uploader, blob, filename=fname)
             if not img_key_for_card:
-                md_lines.append('**📷 二维码**（图片上传失败：请检查飞书应用凭据与「上传图片/资源」类权限）')
+                fail_label = '**📷 扫码登录（加急）**' if urgent else '**📷 二维码**'
+                md_lines.append(f'{fail_label}（图片上传失败：请检查飞书应用凭据与「上传图片/资源」类权限）')
         except Exception as e:
             logger.warning('解析或上传 Base64 图片失败: %s', e)
-            md_lines.append(f'**📷 二维码**（Base64 处理失败: {e}）')
+            fail_label = '**📷 扫码登录（加急）**' if urgent else '**📷 二维码**'
+            md_lines.append(f'{fail_label}（Base64 处理失败: {e}）')
 
     if image_url and str(image_url).strip() and not img_key_for_card:
         md_lines.append('**📷 配图（链接）**')
         md_lines.append(f'![preview]({image_url.strip()})')
 
     if img_key_for_card:
-        md_lines.append('**📷 二维码**（见下图）')
+        qr_label = '**📷 扫码登录（加急）**（见下图）' if urgent else '**📷 二维码**（见下图）'
+        md_lines.append(qr_label)
 
     elements: List[Dict[str, Any]] = [
         {
@@ -263,10 +276,11 @@ def send_sync_notification(
     footer: Optional[str] = None,
     header_template: str = _DEFAULT_HEADER_TEMPLATE,
     custom_bot_keyword: Optional[str] = None,
+    urgent: bool = False,
+    card_type: str = 'task_report',
+    at_open_ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    """
-    使用同步通知模板构建卡片并发送。
-    """
+    """使用同步通知模板构建卡片并发送。"""
     payload = build_sync_notification_card(
         system_title=system_title,
         description=description,
@@ -278,5 +292,8 @@ def send_sync_notification(
         footer=footer,
         header_template=header_template,
         custom_bot_keyword=custom_bot_keyword,
+        urgent=urgent,
+        card_type=card_type,
+        at_open_ids=at_open_ids,
     )
     return send_webhook_raw(webhook_url, payload)

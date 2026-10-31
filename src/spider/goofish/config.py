@@ -1,7 +1,7 @@
 """闲鱼卖家工作台自动化配置。
 
 选择器与 API 名集中在此，便于前端改版后单点修正。
-探测依据见 docs/goofish/闲鱼后台-探测记录.md。
+探测依据见 docs/modules/goofish/闲鱼后台-探测记录.md。
 """
 from __future__ import annotations
 

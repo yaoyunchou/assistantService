@@ -179,6 +179,12 @@ def register_web_routes(app, tool_manager: ToolManager):
         tools_info = tool_manager.get_tools_info()
         return render_template('pinduoduo_erp_delivering_print.html', tools=tools_info, config=Config)
 
+    @app.route('/ecommerce/goods-sync')
+    def ecommerce_goods_sync():
+        """电商 · 库存同步（主档库存 ≤ 阈值 → 店铺商品下架，只读预览）"""
+        tools_info = tool_manager.get_tools_info()
+        return render_template('pinduoduo_goods_sync.html', tools=tools_info, config=Config)
+
     # 旧路径 301 重定向（向后兼容）
     @app.route('/pdd-erp-order-sync')
     def pinduoduo_erp_order_sync():

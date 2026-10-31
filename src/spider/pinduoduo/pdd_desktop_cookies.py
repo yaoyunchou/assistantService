@@ -19,10 +19,14 @@ Cookie 值用 AES-256-GCM 加密，主密钥用 Windows DPAPI 保护（当前登
 from __future__ import annotations
 
 import base64
+import ctypes
+import hashlib
 import json
 import shutil
 import sqlite3
+import sys
 import tempfile
+from ctypes import wintypes
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -39,6 +43,38 @@ ERP_LOGIN_COOKIE_NAMES = ("mms_b84d1838", "JSESSIONID")
 TARGET_HOST_SUFFIX = "pinduoduo.com"
 
 
+class _DataBlob(ctypes.Structure):
+    _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi_unprotect_ctypes(data: bytes) -> bytes:
+    """用 ctypes 直接调 CryptUnprotectData，作为 pywin32 不可用时的兜底实现。"""
+    if sys.platform != "win32":
+        raise RuntimeError("DPAPI 仅在 Windows 可用")
+    buf = ctypes.create_string_buffer(data, len(data))
+    blob_in = _DataBlob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
+    blob_out = _DataBlob()
+    ok = ctypes.windll.crypt32.CryptUnprotectData(
+        ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)
+    )
+    if not ok:
+        raise ctypes.WinError()
+    try:
+        return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(blob_out.pbData)
+
+
+def _dpapi_unprotect(data: bytes) -> bytes:
+    """优先用 pywin32；缺失时退回 ctypes 实现（无需额外安装依赖）。"""
+    try:
+        import win32crypt
+    except ImportError:
+        return _dpapi_unprotect_ctypes(data)
+    _, plain = win32crypt.CryptUnprotectData(data, None, None, None, 0)
+    return plain
+
+
 def _get_master_key(user_data_dir: Path) -> bytes:
     """从 Local State 取出并用 DPAPI 解密 AES 主密钥。"""
     local_state_path = user_data_dir / "Local State"
@@ -52,21 +88,41 @@ def _get_master_key(user_data_dir: Path) -> bytes:
     # Chrome 在前面加了 "DPAPI" 5 字节标记
     if encrypted_key.startswith(b"DPAPI"):
         encrypted_key = encrypted_key[5:]
-    import win32crypt
-    _, master_key = win32crypt.CryptUnprotectData(encrypted_key, None, None, None, 0)
-    return master_key
+    return _dpapi_unprotect(encrypted_key)
 
 
-def _decrypt_value(enc_value: bytes, master_key: bytes) -> str:
+def _strip_host_hash(plain: bytes, host_key: str) -> bytes:
+    """剥离 Chrome 130+ 在明文前附加的 32 字节 SHA256(host_key) 前缀。
+
+    Chrome 从 130 版开始（cookies schema v24）会在加密前的明文最前面拼接
+    32 字节的 host 哈希，用来防止 cookie 被跨域复用。不剥离的话取到的值会
+    带二进制垃圾，注入后端一律判为无效会话。
+    """
+    if len(plain) <= 32 or not host_key:
+        return plain
+    expected = hashlib.sha256(host_key.encode("utf-8")).digest()
+    if plain[:32] == expected:
+        return plain[32:]
+    # 哈希对不上时按可打印性兜底判断，避免误删正常值
+    head = plain[:32]
+    if any(b < 0x20 or b > 0x7E for b in head):
+        try:
+            plain.decode("utf-8")
+        except UnicodeDecodeError:
+            return plain[32:]
+    return plain
+
+
+def _decrypt_value(enc_value: bytes, master_key: bytes, host_key: str = "") -> str:
     """解密单条 cookie 值。v10/v11 前缀 + 12 字节 nonce + 密文(GCM tag 16 字节)。"""
     if not enc_value:
         return ""
     # 旧版直接 DPAPI
     if enc_value[:4] == b"\x01\x00\x00\x00":
         try:
-            import win32crypt
-            _, val = win32crypt.CryptUnprotectData(enc_value, None, None, None, 0)
-            return val.decode("utf-8", "replace")
+            plain = _dpapi_unprotect(enc_value)
+            plain = _strip_host_hash(plain, host_key)
+            return plain.decode("utf-8", "replace")
         except Exception:
             pass
     prefix = enc_value[:3]
@@ -76,6 +132,7 @@ def _decrypt_value(enc_value: bytes, master_key: bytes) -> str:
         ciphertext = enc_value[15:]       # 含末尾 16 字节 GCM tag
         aes = AESGCM(master_key)
         plain = aes.decrypt(nonce, ciphertext, None)
+        plain = _strip_host_hash(plain, host_key)
         return plain.decode("utf-8", "replace")
     return enc_value.decode("utf-8", "replace")
 
@@ -97,7 +154,7 @@ def _row_to_playwright_cookie(row: sqlite3.Row, master_key: bytes) -> Optional[D
     plain = ""
     if enc:
         try:
-            plain = _decrypt_value(bytes(enc), master_key)
+            plain = _decrypt_value(bytes(enc), master_key, row["host_key"])
         except Exception as e:
             logger.debug("解密 cookie %s 失败: %s", row["name"], e)
             return None
@@ -121,6 +178,54 @@ def _row_to_playwright_cookie(row: sqlite3.Row, master_key: bytes) -> Optional[D
     }
 
 
+def _copy_locked_file(src: Path, dst: Path) -> None:
+    """以 FILE_SHARE_READ|WRITE|DELETE 方式读取被浏览器独占锁定的文件。
+
+    Chrome / 拼多多工作台运行时会对 Cookies 文件加锁，普通 copy2 会抛
+    WinError 32，这里用 CreateFileW 显式指定共享标志后逐块拷贝。
+    """
+    if sys.platform != "win32":
+        shutil.copy2(src, dst)
+        return
+    GENERIC_READ = 0x80000000
+    FILE_SHARE_READ = 0x1
+    FILE_SHARE_WRITE = 0x2
+    FILE_SHARE_DELETE = 0x4
+    OPEN_EXISTING = 3
+    FILE_ATTRIBUTE_NORMAL = 0x80
+
+    create_file = ctypes.windll.kernel32.CreateFileW
+    create_file.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    create_file.restype = wintypes.HANDLE
+    read_file = ctypes.windll.kernel32.ReadFile
+    close_handle = ctypes.windll.kernel32.CloseHandle
+
+    invalid = wintypes.HANDLE(-1).value
+    handle = create_file(
+        str(src), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None,
+    )
+    if handle == invalid:
+        raise ctypes.WinError()
+    try:
+        chunks: List[bytes] = []
+        buf = ctypes.create_string_buffer(128 * 1024)
+        read = wintypes.DWORD()
+        while True:
+            if not read_file(handle, buf, len(buf), ctypes.byref(read), None):
+                raise ctypes.WinError()
+            if read.value == 0:
+                break
+            chunks.append(buf.raw[: read.value])
+        dst.write_bytes(b"".join(chunks))
+    finally:
+        close_handle(handle)
+
+
 def _read_profile_cookies(
     user_data_dir: Path,
     profile_name: str,
@@ -134,7 +239,11 @@ def _read_profile_cookies(
     tmp_dir = Path(tempfile.mkdtemp(prefix="pdd_ck_"))
     tmp = tmp_dir / "Cookies"
     try:
-        shutil.copy2(cookies_path, tmp)
+        try:
+            _copy_locked_file(cookies_path, tmp)
+        except OSError as e:
+            logger.debug("共享方式复制 Cookies 失败，回退普通复制: %s", e)
+            shutil.copy2(cookies_path, tmp)
         conn = sqlite3.connect(str(tmp))
         conn.row_factory = sqlite3.Row
         cur = conn.cursor()

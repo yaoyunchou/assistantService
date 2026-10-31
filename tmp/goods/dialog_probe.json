@@ -1,0 +1,89 @@
+{
+  "byText": {
+    "found": true,
+    "cls": "MDL_innerWrapper_5-184-0",
+    "text": "是否下架? 确认下架后，店铺商品将从拼多多平台下架，是否继续？ 确认取消",
+    "btns": [
+      {
+        "tag": "BUTTON",
+        "text": "确认",
+        "cls": "BTN_outerWrapper_5-184-0 MDL_okBtn_5-184-0 BTN_primary_5-184-0 BTN_medium_5-184-0 BTN_oute",
+        "testid": "beast-core-modal-ok-button",
+        "outer": "<button data-testid=\"beast-core-modal-ok-button\" class=\"BTN_outerWrapper_5-184-0 MDL_okBtn_5-184-0 BTN_primary_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>确认</span></button>"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "取消",
+        "cls": "BTN_outerWrapper_5-184-0 MDL_closeBtn_5-184-0 BTN_gray_5-184-0 BTN_medium_5-184-0 BTN_oute",
+        "testid": "beast-core-modal-close-button",
+        "outer": "<button data-testid=\"beast-core-modal-close-button\" class=\"BTN_outerWrapper_5-184-0 MDL_closeBtn_5-184-0 BTN_gray_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>取消</span></button>"
+      }
+    ]
+  },
+  "modalCands": [
+    {
+      "tag": "DIV",
+      "testid": "beast-core-modal-mask",
+      "cls": "MDL_mask_5-184-0 undefined",
+      "text": "",
+      "btnTexts": [],
+      "btnOuters": []
+    },
+    {
+      "tag": "DIV",
+      "testid": "beast-core-modal",
+      "cls": "MDL_outerWrapper_5-184-0 MDL_alert_5-184-0 MDL_showCloseIcon_5-184-0 undefined",
+      "text": "是否下架? 确认下架后，店铺商品将从拼多多平台下架，是否继续？ 确认取消",
+      "btnTexts": [
+        "确认",
+        "取消"
+      ],
+      "btnOuters": [
+        "<button data-testid=\"beast-core-modal-ok-button\" class=\"BTN_outerWrapper_5-184-0 MDL_okBtn_5-184-0 BTN_primary_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>确认</span></bu",
+        "<button data-testid=\"beast-core-modal-close-button\" class=\"BTN_outerWrapper_5-184-0 MDL_closeBtn_5-184-0 BTN_gray_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>取消</span><"
+      ]
+    },
+    {
+      "tag": "DIV",
+      "testid": "beast-core-modal-container",
+      "cls": "MDL_container_5-184-0",
+      "text": "是否下架? 确认下架后，店铺商品将从拼多多平台下架，是否继续？ 确认取消",
+      "btnTexts": [
+        "确认",
+        "取消"
+      ],
+      "btnOuters": [
+        "<button data-testid=\"beast-core-modal-ok-button\" class=\"BTN_outerWrapper_5-184-0 MDL_okBtn_5-184-0 BTN_primary_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>确认</span></bu",
+        "<button data-testid=\"beast-core-modal-close-button\" class=\"BTN_outerWrapper_5-184-0 MDL_closeBtn_5-184-0 BTN_gray_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>取消</span><"
+      ]
+    },
+    {
+      "tag": "DIV",
+      "testid": "beast-core-modal-innerWrapper",
+      "cls": "MDL_innerWrapper_5-184-0",
+      "text": "是否下架? 确认下架后，店铺商品将从拼多多平台下架，是否继续？ 确认取消",
+      "btnTexts": [
+        "确认",
+        "取消"
+      ],
+      "btnOuters": [
+        "<button data-testid=\"beast-core-modal-ok-button\" class=\"BTN_outerWrapper_5-184-0 MDL_okBtn_5-184-0 BTN_primary_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>确认</span></bu",
+        "<button data-testid=\"beast-core-modal-close-button\" class=\"BTN_outerWrapper_5-184-0 MDL_closeBtn_5-184-0 BTN_gray_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>取消</span><"
+      ]
+    },
+    {
+      "tag": "DIV",
+      "testid": "beast-core-modal-inner",
+      "cls": "MDL_inner_5-184-0",
+      "text": "是否下架? 确认下架后，店铺商品将从拼多多平台下架，是否继续？ 确认取消",
+      "btnTexts": [
+        "确认",
+        "取消"
+      ],
+      "btnOuters": [
+        "<button data-testid=\"beast-core-modal-ok-button\" class=\"BTN_outerWrapper_5-184-0 MDL_okBtn_5-184-0 BTN_primary_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>确认</span></bu",
+        "<button data-testid=\"beast-core-modal-close-button\" class=\"BTN_outerWrapper_5-184-0 MDL_closeBtn_5-184-0 BTN_gray_5-184-0 BTN_medium_5-184-0 BTN_outerWrapperBtn_5-184-0\" type=\"button\"><span>取消</span><"
+      ]
+    }
+  ]
+}

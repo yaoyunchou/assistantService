@@ -227,7 +227,7 @@ def edit_item(
             'ok': False,
             'error': (
                 f'未能进入商品 {item_id} 的编辑页。'
-                '编辑入口选择器需在登录态探测确认，见 docs/goofish/闲鱼后台-探测记录.md'
+                '编辑入口选择器需在登录态探测确认，见 docs/modules/goofish/闲鱼后台-探测记录.md'
             ),
             'itemId': item_id,
             'log_dir': str(steps.dir),

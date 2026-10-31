@@ -304,7 +304,36 @@
     text-align: center;
 }
 .qrcode-container-audit.show { display: block; }
+.qrcode-image-wrap-audit {
+    position: relative;
+    display: inline-block;
+    min-width: 200px;
+    min-height: 200px;
+}
 .qrcode-image-audit { max-width: 280px; border: 2px solid #e0e0e0; border-radius: 8px; padding: 8px; }
+.qrcode-image-wrap-audit.loading .qrcode-image-audit {
+    visibility: hidden;
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+}
+.qrcode-placeholder-audit {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 200px;
+    min-height: 200px;
+    padding: 16px;
+    border: 2px dashed #dee2e6;
+    border-radius: 8px;
+    background: #f8f9fa;
+    color: #6c757d;
+    font-size: 13px;
+    box-sizing: border-box;
+}
+.qrcode-image-wrap-audit.loading .qrcode-placeholder-audit { display: flex; }
 .qrcode-status-audit { margin-top: 12px; padding: 10px; border-radius: 6px; font-size: 14px; }
 .qrcode-status-audit.waiting { background: #fff3cd; color: #856404; }
 .qrcode-status-audit.success { background: #d4edda; color: #155724; }
@@ -333,9 +362,16 @@
 
 <div id="qrcode-container-audit" class="qrcode-container-audit">
     <h3 style="margin-bottom:12px;">请使用拼多多 APP 扫码登录</h3>
-    <img id="qrcode-image-audit" class="qrcode-image-audit" src="" alt="二维码">
+    <div id="qrcode-image-wrap-audit" class="qrcode-image-wrap-audit">
+        <img id="qrcode-image-audit" class="qrcode-image-audit" src="" alt="登录二维码">
+        <div id="qrcode-placeholder-audit" class="qrcode-placeholder-audit">
+            <span class="loading"></span>
+            <p style="margin:8px 0 0;">正在获取新二维码，请勿扫描旧码</p>
+        </div>
+    </div>
     <div id="qrcode-status-audit" class="qrcode-status-audit waiting"><span class="loading"></span> 等待扫码...</div>
-    <p style="margin-top:10px;font-size:12px;color:#7f8c8d;">二维码来自助手内置浏览器登录页截图，请用 APP 扫描本图（与弹出 Chromium 窗口为同一会话）。</p>
+    <button type="button" id="audit-refresh-qrcode-btn" class="btn btn-secondary" style="margin-top:12px;padding:8px 16px;font-size:13px;">刷新二维码</button>
+    <p style="margin-top:10px;font-size:12px;color:#7f8c8d;">二维码来自助手内置浏览器登录页截图，请用 APP 扫描本图（与弹出 Chromium 窗口为同一会话）。二维码约 2 分钟过期，过期请点「刷新二维码」，勿与「刷新列表」同时点。</p>
 </div>
 
 <!-- ERP 待审核 -->
@@ -422,6 +458,7 @@ function showError(message) {
     const refreshBtn = document.getElementById('audit-refresh-btn');
     const submitBtn = document.getElementById('audit-submit-btn');
     const loginBtn = document.getElementById('audit-login-btn');
+    const refreshQrcodeBtn = document.getElementById('audit-refresh-qrcode-btn');
     const checkAll = document.getElementById('audit-check-all');
     let auditRows = [];
     let lockedSet = new Set();
@@ -522,7 +559,23 @@ function showError(message) {
         setLocked(no, !locked);
     }
 
+    function setQRWaitingForNew(waiting, placeholderText) {
+        const wrap = document.getElementById('qrcode-image-wrap-audit');
+        const img = document.getElementById('qrcode-image-audit');
+        const placeholder = document.getElementById('qrcode-placeholder-audit');
+        if (waiting) {
+            wrap.classList.add('loading');
+            img.removeAttribute('src');
+            if (placeholderText) {
+                placeholder.querySelector('p').textContent = placeholderText;
+            }
+        } else {
+            wrap.classList.remove('loading');
+        }
+    }
+
     function showQR(dataUrl) {
+        setQRWaitingForNew(false);
         document.getElementById('qrcode-image-audit').src = dataUrl;
         document.getElementById('qrcode-status-audit').className = 'qrcode-status-audit waiting';
         document.getElementById('qrcode-status-audit').innerHTML = '<span class="loading"></span> 等待扫码...';
@@ -547,6 +600,49 @@ function showError(message) {
                 }
             } catch (e) { console.error(e); }
         }, 2000);
+    }
+
+    async function requestLoginQrcode({ refresh = false, force = true } = {}) {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = null;
+        document.getElementById('qrcode-container-audit').classList.add('show');
+        setQRWaitingForNew(true, refresh
+            ? '正在刷新当前页，请勿扫描旧码'
+            : '正在获取登录二维码，请稍候');
+        document.getElementById('qrcode-status-audit').className = 'qrcode-status-audit waiting';
+        document.getElementById('qrcode-status-audit').style.background = '';
+        document.getElementById('qrcode-status-audit').style.color = '';
+        document.getElementById('qrcode-status-audit').innerHTML = refresh
+            ? '<span class="loading"></span> 正在刷新当前页二维码…'
+            : '<span class="loading"></span> 正在打开登录页并截取二维码（约 10～60 秒，请勿同时点刷新列表）…';
+
+        const body = refresh ? { refresh: true } : { force: !!force };
+        const r = await fetch('/api/pinduoduo/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        return r.json();
+    }
+
+    function handleLoginResponse(d, { reloadOnLoggedIn = true } = {}) {
+        if (d.success && d.qrcode) {
+            showQR(d.qrcode);
+            startLoginPoll();
+            return true;
+        }
+        if (d.already_logged_in) {
+            document.getElementById('qrcode-status-audit').textContent = d.message || '已登录';
+            if (reloadOnLoggedIn) loadPending();
+            return true;
+        }
+        document.getElementById('qrcode-status-audit').className = 'qrcode-status-audit waiting';
+        document.getElementById('qrcode-status-audit').style.background = '#f8d7da';
+        document.getElementById('qrcode-status-audit').style.color = '#721c24';
+        document.getElementById('qrcode-status-audit').textContent = d.error || d.message || '获取二维码失败';
+        setQRWaitingForNew(true, '获取失败，请重试');
+        showError(d.error || d.message || '获取二维码失败');
+        return false;
     }
 
     function handleIntercepted(data) {
@@ -687,36 +783,28 @@ function showError(message) {
 
     refreshBtn.addEventListener('click', loadPending);
 
+    refreshQrcodeBtn.addEventListener('click', async () => {
+        refreshQrcodeBtn.disabled = true;
+        const label = refreshQrcodeBtn.textContent;
+        refreshQrcodeBtn.textContent = '刷新中…';
+        try {
+            const d = await requestLoginQrcode({ refresh: true });
+            handleLoginResponse(d, { reloadOnLoggedIn: false });
+        } catch (e) {
+            showError(e.message);
+        } finally {
+            refreshQrcodeBtn.disabled = false;
+            refreshQrcodeBtn.textContent = label;
+        }
+    });
+
     loginBtn.addEventListener('click', async () => {
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = null;
-        document.getElementById('qrcode-container-audit').classList.add('show');
-        document.getElementById('qrcode-status-audit').className = 'qrcode-status-audit waiting';
-        document.getElementById('qrcode-status-audit').innerHTML =
-            '<span class="loading"></span> 正在打开登录页并截取二维码（约 10～60 秒，请勿同时点刷新列表）…';
         loginBtn.disabled = true;
         const loginLabel = loginBtn.textContent;
         loginBtn.textContent = '登录中…';
         try {
-            const r = await fetch('/api/pinduoduo/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ force: true }),
-            });
-            const d = await r.json();
-            if (d.success && d.qrcode) {
-                showQR(d.qrcode);
-                startLoginPoll();
-            } else if (d.already_logged_in) {
-                document.getElementById('qrcode-status-audit').textContent = d.message || '已登录';
-                loadPending();
-            } else {
-                document.getElementById('qrcode-status-audit').className = 'qrcode-status-audit waiting';
-                document.getElementById('qrcode-status-audit').style.background = '#f8d7da';
-                document.getElementById('qrcode-status-audit').style.color = '#721c24';
-                document.getElementById('qrcode-status-audit').textContent = d.error || d.message || '获取二维码失败';
-                showError(d.error || d.message || '获取二维码失败');
-            }
+            const d = await requestLoginQrcode({ force: true });
+            handleLoginResponse(d);
         } catch (e) {
             showError(e.message);
         } finally {

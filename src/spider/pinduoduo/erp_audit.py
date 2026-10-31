@@ -407,6 +407,7 @@ def run_delivering_print_ship(
     page: Page,
     *,
     evaluate_timeout_ms: float = 120_000.0,
+    sync_today_printed: bool = True,
 ) -> Dict[str, Any]:
     """待发货页执行「全选 → 打印快递单 → 打印并发货」脚本。"""
     ship_url = Config.PINDUODUO_ERP_ORDER_DELIVERING_URL
@@ -484,6 +485,38 @@ def run_delivering_print_ship(
         'order_nos_from_page': order_nos_raw if isinstance(order_nos_raw, list) else [],
         'audit_marked_printed': marked_audit_rows,
     }
+
+    if (
+        sync_today_printed
+        and out.get('print_ship_success')
+        and out.get('success')
+        and not out.get('intercepted')
+    ):
+        logger.info('打印并发货成功，自动同步今日已打印单（已发货页）')
+        sync = fetch_delivered_today_printed_rows(page)
+        sync_summary = {
+            'success': bool(sync.get('success')),
+            'message': sync.get('message') or '',
+            'count': sync.get('count', len(sync.get('rows') or [])),
+            'intercepted': bool(sync.get('intercepted')),
+            'incomplete': bool(sync.get('incomplete')),
+            'pageTotal': sync.get('pageTotal'),
+            'rows': sync.get('rows') or [],
+        }
+        out['delivered_sync'] = sync_summary
+        if sync_summary.get('intercepted'):
+            out['message'] = f"{out['message']}；同步今日打印单需登录"
+        elif sync_summary.get('success'):
+            out['message'] = (
+                f"{out['message']}；已同步今日打印单 {sync_summary.get('count', 0)} 条"
+            )
+            if sync_summary.get('incomplete'):
+                out['message'] += '（未抓全，请查看 delivered_sync）'
+        else:
+            out['message'] = (
+                f"{out['message']}；同步今日打印单失败：{sync_summary.get('message')}"
+            )
+
     return out
 
 

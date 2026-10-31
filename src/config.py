@@ -279,14 +279,62 @@ class Config:
     except ValueError:
         PINDUODUO_INVENTORY_STOCK_LINK_MATCH_MIN_SCORE = 80
 
+    # ── 库存主档 → 店铺商品同步（乐乐商品信息表 → 店铺下架）──────────────────
+    # 飞书库存主档表所在 Base（与订单表的 PINDUODUO_FEISHU_APP_TOKEN 不是同一个 Base）
+    PINDUODUO_GOODS_MASTER_APP_TOKEN = os.getenv(
+        'PINDUODUO_GOODS_MASTER_APP_TOKEN',
+        'MBcjbD0BhanE0EsQekzcGrjSnqb',
+    ).strip()
+    # 飞书库存主档表（乐乐商品信息表）
+    PINDUODUO_GOODS_MASTER_TABLE_ID = os.getenv(
+        'PINDUODUO_GOODS_MASTER_TABLE_ID',
+        'tblDbMCafor8bGPW',
+    ).strip()
+    # 主档表列名（表结构一致时勿改）
+    PINDUODUO_GOODS_MASTER_SPU_FIELD = (os.getenv('PINDUODUO_GOODS_MASTER_SPU_FIELD') or 'spuId').strip()
+    PINDUODUO_GOODS_MASTER_NAME_FIELD = (os.getenv('PINDUODUO_GOODS_MASTER_NAME_FIELD') or '商品名称').strip()
+    PINDUODUO_GOODS_MASTER_STOCK_FIELD = (os.getenv('PINDUODUO_GOODS_MASTER_STOCK_FIELD') or '库存').strip()
+    # ★ 下架阈值：主档库存 <= 该值 → 店铺商品应下架。统一在此处调整（也可 .env 覆盖）
+    _gst = (os.getenv('PINDUODUO_GOODS_SYNC_STOCK_THRESHOLD') or '5').strip()
+    try:
+        PINDUODUO_GOODS_SYNC_STOCK_THRESHOLD = float(_gst)
+    except ValueError:
+        PINDUODUO_GOODS_SYNC_STOCK_THRESHOLD = 5.0
+    # 分类阈值覆盖，JSON。示例：{"食品类":2,"护肤类":0}；未命中分类时用上面的全局阈值
+    PINDUODUO_GOODS_SYNC_THRESHOLD_BY_CATEGORY = (
+        os.getenv('PINDUODUO_GOODS_SYNC_THRESHOLD_BY_CATEGORY') or ''
+    ).strip()
+    # 店铺商品导出 xlsx 路径（相对项目根或绝对路径）；留空则从「最新导出」目录自动挑
+    PINDUODUO_GOODS_EXPORT_XLSX = (os.getenv('PINDUODUO_GOODS_EXPORT_XLSX') or '').strip()
+    PINDUODUO_GOODS_EXPORT_DIR = (
+        os.getenv('PINDUODUO_GOODS_EXPORT_DIR') or 'docs/拼多多商品数据'
+    ).strip()
+    # 白名单店铺（逗号分隔，留空=全部）。第一期建议只放已建映射的店
+    PINDUODUO_GOODS_SYNC_ALLOWED_SHOPS = os.getenv('PINDUODUO_GOODS_SYNC_ALLOWED_SHOPS') or ''
+    # 近期有订单则禁止自动下架（天）；0 = 关闭该校验
+    _gog = (os.getenv('PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS') or '3').strip()
+    try:
+        PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS = int(_gog)
+    except ValueError:
+        PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS = 3
+    # 执行开关：False 时任何接口都只产出计划，绝不会调店铺页面
+    _gsa = (os.getenv('PINDUODUO_GOODS_SYNC_APPLY') or '0').strip().lower()
+    PINDUODUO_GOODS_SYNC_APPLY = _gsa not in ('0', 'false', 'no', 'off', '')
+    # 单次执行上限（防跑飞）
+    _gmx = (os.getenv('PINDUODUO_GOODS_SYNC_MAX_PER_RUN') or '20').strip()
+    try:
+        PINDUODUO_GOODS_SYNC_MAX_PER_RUN = max(1, int(_gmx))
+    except ValueError:
+        PINDUODUO_GOODS_SYNC_MAX_PER_RUN = 20
+
     # PINDUODUO_TARGET_URL = 'https://www.doubao.com/chat/28899721294850?open_from_ext=1'
 
     
     # 途强物联网平台配置（iot.tqiot.com）
     TU_TARGET_URL = 'https://iot.tqiot.com/#/?to=reportDown'
     TU_STATUS_PATH = None  # None 表示使用默认用户数据目录
-    TU_ACCOUNT = os.getenv('TU_ACCOUNT', '18038361262')
-    TU_PASSWORD = os.getenv('TU_PASSWORD', 'yao625625')
+    TU_ACCOUNT = (os.getenv('TU_ACCOUNT') or '').strip()
+    TU_PASSWORD = (os.getenv('TU_PASSWORD') or '').strip()
     # 设备ID，用于 locator/segment/find 接口；不填则从页面请求中自动捕获
     TU_DEVICE_ID = os.getenv('TU_DEVICE_ID', '14165920973')
 
@@ -294,6 +342,16 @@ class Config:
     FEISHU_ENABLED = True  # 是否启用飞书通知
     # 自定义机器人 Webhook：通用渠道见 FEISHU_SYNC_WEBHOOK_URL；按业务拆分见 tools.feishu.webhook.qudao_notify
     FEISHU_SYNC_WEBHOOK_URL = (os.getenv('FEISHU_SYNC_WEBHOOK_URL') or '').strip() or None
+    # Webhook 群消息默认 @ 用户：逗号分隔工号或 open_id（如 01848 或 ou_xxx），login_qr_alert 未显式传 at_users 时使用
+    FEISHU_WEBHOOK_AT_USERS = (os.getenv('FEISHU_WEBHOOK_AT_USERS') or '').strip() or None
+    # 任务成功是否推 Webhook 卡片（默认关，减少与登录加急混淆）
+    _notify_task_ok = (os.getenv('NOTIFY_TASK_SUCCESS_WEBHOOK') or '0').strip().lower()
+    NOTIFY_TASK_SUCCESS_WEBHOOK = _notify_task_ok in ('1', 'true', 'yes', 'on')
+    # 登录二维码 Webhook 去重冷却（秒），默认 15 分钟
+    try:
+        NOTIFY_LOGIN_COOLDOWN_SEC = max(0, int((os.getenv('NOTIFY_LOGIN_COOLDOWN_SEC') or '900').strip() or '900'))
+    except ValueError:
+        NOTIFY_LOGIN_COOLDOWN_SEC = 900
 
     # 定时任务（APScheduler）
     SCHEDULER_ENABLED = True  # 是否启用定时任务模块

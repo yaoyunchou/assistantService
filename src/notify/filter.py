@@ -4,15 +4,10 @@ AI 通知过滤器
 在通知发出前，调用 AI 模块分析事件，决定是否值得打扰用户。
 
 当前策略：
-  - ERROR 级别：始终发送，不过滤
+  - ERROR / URGENT 级别：始终发送，不过滤
+  - extra.kind == login_qr：始终发送（双保险）
   - WARNING / SUCCESS / INFO：询问 AI 是否值得通知
   - AI 分析失败（网络错误/未配置）：降级为直接发送，不阻断通知
-
-AI 判断依据（写入 prompt）：
-  - 事件来源（source）
-  - 级别（level）
-  - 标题和描述
-  - extra 中的附加上下文（如错误次数、是否已知问题等）
 """
 from __future__ import annotations
 
@@ -21,8 +16,7 @@ from utils.logger import get_logger
 
 logger = get_logger("NotifyFilter")
 
-# ERROR 级别：无论如何必须发送
-_ALWAYS_NOTIFY_LEVELS = {NotifyLevel.ERROR}
+_ALWAYS_NOTIFY_LEVELS = {NotifyLevel.ERROR, NotifyLevel.URGENT}
 
 _AI_FILTER_PROMPT = """
 你是一个系统监控助手，负责判断一条系统通知是否真的需要推送给用户。
@@ -51,15 +45,15 @@ def should_notify(event: NotifyEvent) -> bool:
         True  → 继续发送
         False → 静默（会写日志）
     """
-    # ERROR 级别强制发送
     if event.level in _ALWAYS_NOTIFY_LEVELS:
         return True
 
-    # 尝试调用 AI 过滤
+    if (event.extra or {}).get('kind') == 'login_qr':
+        return True
+
     try:
         return _ai_should_notify(event)
     except Exception as e:
-        # AI 调用失败时降级：直接发送，确保通知不丢失
         logger.debug("AI 过滤调用失败，降级为直接发送: %s", e)
         return True
 

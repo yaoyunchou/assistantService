@@ -104,6 +104,27 @@
     background: #7f8c8d;
 }
 
+.btn-danger {
+    background: #e74c3c;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #c0392b;
+}
+
+.btn-danger:disabled {
+    background: #bdc3c7;
+    cursor: not-allowed;
+}
+
+.hint {
+    color: #7f8c8d;
+    margin-bottom: 15px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
 .result-box {
     margin-top: 20px;
     padding: 15px;
@@ -209,11 +230,43 @@
             </div>
         </div>
 
+        <!-- 测试0: 登录扫码加急（含占位二维码） -->
+        <div class="test-section">
+            <h3>测试0: 登录扫码加急（红色 Webhook + 私信）</h3>
+            <p class="hint">
+                模拟 ERP 登录拦截时的加急通知，卡片为<strong>红色</strong>标题栏，与橙色任务失败报告区分。
+                Webhook 群消息支持 <strong>@ 指定用户</strong>（填工号或 open_id）。
+            </p>
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="enableAtUsers" checked> 艾特用户（Webhook 群消息）
+                </label>
+            </div>
+            <div class="form-group">
+                <label>@ 用户（工号或 open_id，逗号分隔）：</label>
+                <input type="text" id="atUsersInput" value="01848" placeholder="如 01848 或 ou_xxxxxxxx">
+                <small style="color: #7f8c8d;">支持飞书 user_id（如 01848）、工号 employee_no、或 open_id（ou_xxx）。本企业 01848 为 user_id，会自动解析为 open_id 用于群消息 @。</small>
+            </div>
+            <button type="button" class="btn btn-secondary" id="btnResolveAtUsers" onclick="resolveAtUsers()">
+                解析工号
+            </button>
+            <div class="result-box" id="atUsersResolveResult" style="margin-top:10px;"></div>
+            <div style="margin-top:15px;">
+                <button type="button" class="btn btn-danger" id="btnLoginQrAlert" onclick="testLoginQrAlert()">
+                    发送登录加急测试
+                </button>
+            </div>
+            <label style="display:block;margin-top:10px;">
+                <input type="checkbox" id="forceLoginQr"> 跳过去重（force）
+            </label>
+            <div class="result-box" id="loginQrAlertResult"></div>
+        </div>
+
         <!-- 测试1: 发送拼多多登录提醒 -->
         <div class="test-section">
-            <h3>测试1: 发送拼多多登录提醒</h3>
+            <h3>测试1: 发送拼多多登录提醒（仅私信）</h3>
             <p style="color: #7f8c8d; margin-bottom: 15px;">
-                测试发送拼多多需要重新登录的通知消息
+                无二维码场景下的轻量提醒，不会发 Webhook；含二维码请用上方「登录加急测试」。
             </p>
             <div class="form-group">
                 <label>接收用户ID（可选，留空使用默认用户）：</label>
@@ -318,7 +371,102 @@ async function checkStatus() {
     }
 }
 
-// 测试发送登录提醒
+// 解析 @ 用户工号
+async function resolveAtUsers() {
+    const btn = document.getElementById('btnResolveAtUsers');
+    const resultBox = document.getElementById('atUsersResolveResult');
+    const atUsers = document.getElementById('atUsersInput').value.trim();
+
+    if (!atUsers) {
+        resultBox.style.display = 'block';
+        resultBox.className = 'result-box show error';
+        resultBox.textContent = '请先填写工号或 open_id';
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '解析中...';
+    resultBox.style.display = 'none';
+
+    try {
+        const response = await fetch('/api/feishu/resolve-mentions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ at_users: atUsers })
+        });
+        const data = await response.json();
+        resultBox.style.display = 'block';
+        if (data.success && data.targets && data.targets.length) {
+            const lines = data.targets.map(t =>
+                `${t.name || t.identifier} → ${t.open_id}` +
+                (t.employee_no ? `（工号 ${t.employee_no}）` : '')
+            );
+            let html = '<strong>✓ 解析成功</strong><br>' + lines.join('<br>');
+            if (data.unresolved && data.unresolved.length) {
+                html += '<br><span style="color:#c0392b">未解析: ' + data.unresolved.join(', ') + '</span>';
+            }
+            resultBox.className = 'result-box show success';
+            resultBox.innerHTML = html;
+        } else if (data.unresolved && data.unresolved.length) {
+            resultBox.className = 'result-box show error';
+            resultBox.innerHTML = '<strong>✗ 未解析</strong><br>' + data.unresolved.join(', ') +
+                '<br>请确认飞书应用已开通通讯录/员工列表权限，或直接填写 open_id。';
+        } else {
+            resultBox.className = 'result-box show error';
+            resultBox.textContent = data.error || '解析失败';
+        }
+    } catch (error) {
+        resultBox.style.display = 'block';
+        resultBox.className = 'result-box show error';
+        resultBox.textContent = '请求失败: ' + error.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '解析工号';
+    }
+}
+
+// 测试发送登录加急（含占位二维码）
+async function testLoginQrAlert() {
+    const btn = document.getElementById('btnLoginQrAlert');
+    const resultBox = document.getElementById('loginQrAlertResult');
+    const force = document.getElementById('forceLoginQr').checked;
+    const enableAt = document.getElementById('enableAtUsers').checked;
+    const atUsers = enableAt ? document.getElementById('atUsersInput').value.trim() : '';
+
+    btn.disabled = true;
+    btn.innerHTML = '发送中... <span class="loading"></span>';
+    resultBox.className = 'result-box';
+    resultBox.style.display = 'none';
+
+    try {
+        const payload = { force: force };
+        if (atUsers) payload.at_users = atUsers;
+
+        const response = await fetch('/api/feishu/test/login-qr-alert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        resultBox.style.display = 'block';
+        if (data.success) {
+            resultBox.className = 'result-box show success';
+            resultBox.textContent = data.message || '登录加急测试已发送';
+        } else {
+            resultBox.className = 'result-box show error';
+            resultBox.textContent = data.error || data.message || '发送失败';
+        }
+    } catch (error) {
+        resultBox.style.display = 'block';
+        resultBox.className = 'result-box show error';
+        resultBox.textContent = '请求失败: ' + error.message;
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '发送登录加急测试';
+    }
+}
+
+// 测试发送登录提醒（仅私信，无 Webhook）
 async function testLoginAlert() {
     const btn = document.getElementById('btnLoginAlert');
     const resultBox = document.getElementById('loginAlertResult');

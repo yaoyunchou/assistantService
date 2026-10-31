@@ -580,7 +580,7 @@ class PinduoduoClient:
                 "message": f"读取状态失败: {str(e)}"
             }
     
-    def _screenshot_login_qrcode(self) -> Optional[str]:
+    def _screenshot_login_qrcode(self, *, fast: bool = False) -> Optional[str]:
         """从当前登录页截取二维码（Playwright 后台浏览器画面，非用户桌面截图）。"""
         logger.info("等待登录页二维码元素…")
         qr_selectors = [
@@ -588,19 +588,23 @@ class PinduoduoClient:
             'div.qr-code canvas',
             'canvas[class*="qr"]',
             '[class*="qr-code"] canvas',
-            'img[alt*="二维码"]',
-            'img[src*="qr"]',
-            '.qrcode img',
-            '#qrcode img',
-            '[class*="qrcode"] img',
-            'img[class*="qr"]',
-            'canvas',
         ]
+        if not fast:
+            qr_selectors.extend([
+                'img[alt*="二维码"]',
+                'img[src*="qr"]',
+                '.qrcode img',
+                '#qrcode img',
+                '[class*="qrcode"] img',
+                'img[class*="qr"]',
+                'canvas',
+            ])
+        per_selector_ms = 2000 if fast else 5000
         qr_element = None
         qr_selector = None
         for selector in qr_selectors:
             try:
-                element = self.page.wait_for_selector(selector, timeout=5000, state='visible')
+                element = self.page.wait_for_selector(selector, timeout=per_selector_ms, state='visible')
                 if element:
                     logger.info("找到二维码元素: %s", selector)
                     qr_element = element
@@ -613,7 +617,7 @@ class PinduoduoClient:
                 continue
 
         if qr_element and qr_selector and 'canvas' in qr_selector:
-            time.sleep(0.5)
+            time.sleep(0.2 if fast else 0.5)
 
         if not qr_element:
             logger.warning("未找到二维码元素，截取登录页视口作为二维码")
@@ -687,6 +691,25 @@ class PinduoduoClient:
                 except Exception as e:
                     logger.warning("打开登录 URL 失败 %s: %s", login_url, e)
 
+    def _wait_login_qrcode_canvas(self, timeout_ms: int = 5000) -> bool:
+        """等待登录页二维码 canvas 可见。"""
+        if not self.page:
+            return False
+        try:
+            self.page.wait_for_selector('.qr-code canvas', timeout=timeout_ms, state='visible')
+            return True
+        except Exception:
+            return False
+
+    def _refresh_login_page_for_qrcode(self) -> None:
+        """快速刷新：等同人在当前页按 F5，不做点击、跳转等模拟操作。"""
+        if not self.page:
+            return
+        url = self.page.url or ''
+        logger.info("刷新二维码：reload 当前页 %s", url or '(blank)')
+        self.page.reload(wait_until='domcontentloaded', timeout=20000)
+        self._wait_login_qrcode_canvas(5000)
+
     def _import_desktop_cookies(self) -> int:
         """
         把拼多多桌面客户端的会话 cookie 注入当前 Playwright context。
@@ -729,6 +752,7 @@ class PinduoduoClient:
         self,
         skip_initial_navigation: bool = False,
         force_relogin: bool = False,
+        refresh_qrcode: bool = False,
     ) -> Optional[str]:
         """
         显示登录二维码（如果需要）
@@ -736,7 +760,8 @@ class PinduoduoClient:
         逻辑：
         1. 默认先访问首页；force_relogin=True 时打开 ERP 审核页（易触发登录）
         2. skip_initial_navigation=True 则用当前页（订单/ERP 被重定向到登录时）
-        3. 二维码来自 **Playwright 后台浏览器** 内登录页 canvas/区域截图，经 base64 给前端展示
+        3. refresh_qrcode=True 时 reload 登录页后截取新二维码（过期刷新）
+        4. 二维码来自 **Playwright 后台浏览器** 内登录页 canvas/区域截图，经 base64 给前端展示
         
         Returns:
             二维码图片的Base64编码，如果已登录或失败返回None
@@ -747,6 +772,11 @@ class PinduoduoClient:
             return None
         
         try:
+            if refresh_qrcode:
+                logger.info("刷新二维码快速模式：reload 当前页后截图")
+                self._refresh_login_page_for_qrcode()
+                return self._screenshot_login_qrcode(fast=True)
+
             # 非强制重登时，优先复用拼多多桌面客户端的登录态 cookie，能跳过扫码
             injected = 0
             if not force_relogin:

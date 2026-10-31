@@ -1,7 +1,7 @@
 """闲鱼后台接口探测器。
 
 商品列表/发布相关的 mtop 接口只在登录后的 iframe 业务应用里加载，未登录态无法取得
-（详见 docs/goofish/闲鱼后台-探测记录.md）。本模块在登录态下捕获真实调用，
+（详见 docs/modules/goofish/闲鱼后台-探测记录.md）。本模块在登录态下捕获真实调用，
 把接口名、参数与响应结构落盘，供填入 config.ITEM_LIST_API 与生成测试 fixture。
 """
 from __future__ import annotations

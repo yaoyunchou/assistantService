@@ -18,6 +18,7 @@ _LEVEL_PREFIX = {
     NotifyLevel.SUCCESS: "【成功】",
     NotifyLevel.WARNING: "【警告】",
     NotifyLevel.ERROR: "【错误】",
+    NotifyLevel.URGENT: "【加急】",
 }
 
 

@@ -1,24 +1,4 @@
-"""
-测试飞书多维表格客户端
-"""
-import sys
-from pathlib import Path
+"""已迁至 scripts/ 手动联调。请配置环境变量后运行 scripts 内飞书诊断脚本。"""
+import pytest
 
-# 将 src 目录添加到 Python 路径，以便可以直接运行此文件
-current_file = Path(__file__).resolve()
-src_dir = current_file.parent.parent.parent  # 从 src/tools/feishu/ 向上三级到 src/
-if str(src_dir) not in sys.path:
-    sys.path.insert(0, str(src_dir))
-
-from tools.feishu.feishu_table_client import FeishuTableClient
-
-
-if __name__ == '__main__':
-    feishu_table_client = FeishuTableClient('ORSHbpajoaANQ4sFg25c917jnTc', 'tblpV1RrhyUAzfSy')
-    app_info = feishu_table_client.get_app_info()
-    print(app_info)
-    list_fields = feishu_table_client.list_fields()
-    print(list_fields)
-
-    get_table_schema = feishu_table_client.get_table_schema()
-    print(get_table_schema)
+pytest.skip('manual Feishu live test — use scripts/ or pytest --run-live-feishu', allow_module_level=True)

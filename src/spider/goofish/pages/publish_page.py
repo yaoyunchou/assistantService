@@ -2,7 +2,7 @@
 
 发布页在 iframe 内（已验证 shell 只有 iframe 路由），因此所有操作都针对业务 frame。
 发布表单的精确选择器未能在未登录态取得，这里用语义/文本定位并在找不到控件时
-抛出带诊断信息的异常，而不是静默点错位置。补全方式见 docs/goofish/闲鱼后台-探测记录.md。
+抛出带诊断信息的异常，而不是静默点错位置。补全方式见 docs/modules/goofish/闲鱼后台-探测记录.md。
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def _diagnostic(frame, what: str) -> str:
         f'未能在发布页定位{what}。frame={url}\n'
         '闲鱼发布表单选择器需在登录态探测确认：\n'
         '  1. 调用 POST /api/goofish/probe 采集接口与页面结构\n'
-        '  2. 按 docs/goofish/闲鱼后台-探测记录.md 补全 src/spider/goofish/config.py 中的选择器'
+        '  2. 按 docs/modules/goofish/闲鱼后台-探测记录.md 补全 src/spider/goofish/config.py 中的选择器'
     )
 
 

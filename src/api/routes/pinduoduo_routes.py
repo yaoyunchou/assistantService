@@ -2,6 +2,7 @@
 拼多多助手 API
 """
 import json
+from datetime import datetime
 from flask import Blueprint, request, jsonify
 from flasgger import swag_from
 from api.routes.context import get_browser_pool
@@ -54,19 +55,29 @@ def pinduoduo_start_login():
             force = False
         else:
             force = bool(force)
+        refresh = body.get('refresh', False)
+        if refresh is False or refresh == 0 or refresh == '0':
+            refresh = False
+        else:
+            refresh = bool(refresh)
 
         try:
-            pool.ensure_visible(timeout=25.0)
+            if not refresh:
+                pool.ensure_visible(timeout=25.0)
         except Exception as e:
             routes_logger.warning("[PinduoduoLogin] ensure_visible: %s", e)
 
         from spider.pinduoduo.client import PinduoduoClient
-        routes_logger.info("[PinduoduoLogin] 获取浏览器页面 force=%s", force)
+        routes_logger.info("[PinduoduoLogin] 获取浏览器页面 force=%s refresh=%s", force, refresh)
 
         def _run(page):
-            return PinduoduoClient(page=page).show_login_qrcode(force_relogin=force)
+            return PinduoduoClient(page=page).show_login_qrcode(
+                force_relogin=force and not refresh,
+                refresh_qrcode=refresh,
+            )
 
-        qrcode_data = pool.execute(_run, timeout=120)
+        exec_timeout = 20 if refresh else 120
+        qrcode_data = pool.execute(_run, timeout=exec_timeout)
         if qrcode_data == "ALREADY_LOGGED_IN":
             return jsonify({
                 'success': True,
@@ -781,11 +792,22 @@ def pinduoduo_erp_delivering_print_ship():
         if not pool:
             return jsonify({'success': False, 'error': '浏览器池未初始化'}), 500
 
+        body = request.get_json(silent=True) or {}
+        sync_today_printed = body.get('sync_today_printed', True)
+        if sync_today_printed is False or sync_today_printed == 0 or sync_today_printed == '0':
+            sync_today_printed = False
+        else:
+            sync_today_printed = bool(sync_today_printed)
+
         from spider.pinduoduo import erp_audit
 
+        exec_timeout = 820 if sync_today_printed else 180
         result = pool.execute(
-            lambda page: erp_audit.run_delivering_print_ship(page),
-            timeout=180,
+            lambda page: erp_audit.run_delivering_print_ship(
+                page,
+                sync_today_printed=sync_today_printed,
+            ),
+            timeout=exec_timeout,
         )
         return jsonify(result if isinstance(result, dict) else {'success': False, 'message': str(result)}), 200
     except Exception as e:
@@ -1286,4 +1308,644 @@ def pinduoduo_erp_presell_collect():
         ), 200
     except Exception as e:
         routes_logger.error('预售订单采集异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+# ══════════════════════════════════════════════════════════════
+# 库存主档 → 店铺商品同步（只读预览：只产出计划，不执行下架）
+# ══════════════════════════════════════════════════════════════
+
+
+def _goods_sync_overrides(body):
+    """从请求体取阈值等参数覆盖（便于临时试算，不落配置）。"""
+    from spider.pinduoduo.inventory_goods_sync import resolve_allowed_shops
+
+    out = {}
+    if 'threshold' in body and body['threshold'] is not None and str(body['threshold']).strip() != '':
+        try:
+            out['threshold'] = float(body['threshold'])
+        except (TypeError, ValueError):
+            out['_error'] = f"threshold 非法: {body['threshold']!r}"
+    if 'thresholds_by_category' in body:
+        out['thresholds_by_category'] = body['thresholds_by_category']
+    if 'allowed_shops' in body:
+        shops = body['allowed_shops']
+        if isinstance(shops, str):
+            shops = [s.strip() for s in shops.replace('，', ',').split(',') if s.strip()]
+        out['allowed_shops'] = shops if isinstance(shops, list) else None
+    if 'order_guard_days' in body and body['order_guard_days'] is not None:
+        try:
+            out['order_guard_days'] = int(body['order_guard_days'])
+        except (TypeError, ValueError):
+            out['_error'] = f"order_guard_days 非法: {body['order_guard_days']!r}"
+    if 'excel_path' in body and str(body['excel_path'] or '').strip():
+        out['excel_path'] = str(body['excel_path']).strip()
+    if 'skip_order_guard' in body:
+        out['skip_order_guard'] = bool(body['skip_order_guard'])
+    out.setdefault('allowed_shops', None)
+    return out, resolve_allowed_shops(out.get('allowed_shops'))
+
+
+@bp.route('/goods-sync/config', methods=['GET'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '库存同步配置（阈值、分类覆盖、白名单、执行开关）',
+    'responses': {200: {'description': '当前生效配置'}},
+})
+def pinduoduo_goods_sync_config():
+    """返回当前生效的同步参数，前端用来回填表单。"""
+    try:
+        from config import Config
+        from spider.pinduoduo.inventory_goods_sync import resolve_allowed_shops, resolve_threshold_config
+
+        thr, by_cat = resolve_threshold_config()
+        return jsonify({
+            'success': True,
+            'config': {
+                'threshold_default': thr,
+                'thresholds_by_category': by_cat,
+                'allowed_shops': resolve_allowed_shops(),
+                'order_guard_days': int(getattr(Config, 'PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS', 3) or 0),
+                'max_per_run': int(getattr(Config, 'PINDUODUO_GOODS_SYNC_MAX_PER_RUN', 20) or 20),
+                'apply_enabled': bool(getattr(Config, 'PINDUODUO_GOODS_SYNC_APPLY', False)),
+                'master_app_token': getattr(Config, 'PINDUODUO_GOODS_MASTER_APP_TOKEN', ''),
+                'master_table_id': getattr(Config, 'PINDUODUO_GOODS_MASTER_TABLE_ID', ''),
+                'export_dir': getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', ''),
+                'export_xlsx': getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
+            },
+        }), 200
+    except Exception as e:
+        routes_logger.error('读取库存同步配置异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bp.route('/goods-sync/preview', methods=['POST'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '只读预览：算出「该下架哪些店铺商品」，不执行任何写操作',
+    'parameters': [{
+        'in': 'body', 'name': 'body',
+        'schema': {
+            'type': 'object',
+            'properties': {
+                'threshold': {'type': 'number', 'description': '库存阈值，默认取配置'},
+                'thresholds_by_category': {'type': 'object', 'description': '分类阈值覆盖'},
+                'allowed_shops': {'type': 'array', 'items': {'type': 'string'}},
+                'order_guard_days': {'type': 'integer', 'description': '近期有单保护天数，0=关闭'},
+                'skip_order_guard': {'type': 'boolean', 'description': '跳过订单查询（调试用）'},
+                'excel_path': {'type': 'string', 'description': '指定导出文件'},
+            },
+        },
+    }],
+    'responses': {200: {'description': '同步计划'}},
+})
+def pinduoduo_goods_sync_preview():
+    """生成同步计划（只读）。"""
+    try:
+        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
+        from spider.pinduoduo.inventory_goods_sync import (
+            build_plan,
+            fetch_recent_order_titles,
+            load_master_items,
+        )
+
+        body = request.get_json(silent=True) or {}
+        ov, shops = _goods_sync_overrides(body)
+        if ov.get('_error'):
+            return jsonify({'success': False, 'message': ov['_error']}), 400
+
+        from config import Config
+
+        path = resolve_export_path(
+            ov.get('excel_path') or getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
+            getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
+        )
+        if path is None:
+            return jsonify({
+                'success': False,
+                'message': '找不到店铺商品导出 xlsx：请放到 docs/拼多多商品数据/ 或用 excel_path 指定',
+            }), 200
+
+        snapshot = load_snapshot(path)
+        masters = load_master_items()
+
+        guard_days = ov.get('order_guard_days')
+        if guard_days is None:
+            guard_days = int(getattr(Config, 'PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS', 3) or 0)
+
+        titles = None
+        order_error = None
+        skipped = bool(ov.get('skip_order_guard'))
+        if guard_days > 0 and not skipped:
+            try:
+                titles = fetch_recent_order_titles(guard_days)
+            except Exception as e:  # 查不到订单 → 保护不生效，需在响应里明确告知
+                order_error = str(e)
+                routes_logger.warning('近期订单查询失败，订单保护未生效: %s', e)
+
+        plan = build_plan(
+            snapshot,
+            masters,
+            threshold=ov.get('threshold'),
+            thresholds_by_category=ov.get('thresholds_by_category'),
+            allowed_shops=ov.get('allowed_shops'),
+            order_guard_days=guard_days,
+            # 主动跳过时传空集合（=保护已考虑但无数据），避免误报「查询失败」
+            recent_order_titles=(set() if skipped else titles),
+            max_per_run=int(getattr(Config, 'PINDUODUO_GOODS_SYNC_MAX_PER_RUN', 20) or 20),
+        )
+
+        doc = plan.to_dict()
+        doc['snapshot_source'] = str(path)
+        doc['order_guard_applied'] = titles is not None
+        doc['order_guard_skipped'] = skipped
+        if order_error:
+            doc['order_guard_error'] = order_error
+            doc.setdefault('errors', []).append(f'订单保护未生效：{order_error}')
+        return jsonify({'success': True, **doc}), 200
+    except Exception as e:
+        routes_logger.error('库存同步预览异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bp.route('/goods-sync/mapping', methods=['GET'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '映射表统计与明细（诊断用）',
+    'responses': {200: {'description': '映射数据'}},
+})
+def pinduoduo_goods_sync_mapping_get():
+    """读映射表：统计 + 分页明细。"""
+    try:
+        from spider.pinduoduo import goods_mapping_store as ms
+
+        mappings = ms.load_mappings()
+        stats = ms.build_statistics(mappings)
+
+        limit = max(1, min(int(request.args.get('limit', 200) or 200), 2000))
+        entries = []
+        for spu, items in mappings.items():
+            for raw in items:
+                e = ms.normalize_entry(raw)
+                if not e['shop'] or not e['goods_id']:
+                    continue
+                entries.append({**e, 'spu_id': spu})
+        entries.sort(key=lambda x: (x['audit'], x['shop'], x['goods_id']))
+        return jsonify({
+            'success': True,
+            'statistics': stats,
+            'total': len(entries),
+            'entries': entries[:limit],
+        }), 200
+    except Exception as e:
+        routes_logger.error('读取商品映射异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bp.route('/goods-sync/mapping', methods=['POST'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '保存映射（人工确认/修改/忽略）',
+    'parameters': [{
+        'in': 'body', 'name': 'body',
+        'schema': {
+            'type': 'object',
+            'properties': {
+                'mappings': {'type': 'object', 'description': 'spuId → 条目列表'},
+                'merge': {'type': 'boolean', 'description': 'true=按 spuId 覆盖合并，false=整体替换'},
+            },
+        },
+    }],
+    'responses': {200: {'description': '保存结果'}},
+})
+def pinduoduo_goods_sync_mapping_save():
+    """保存映射表。"""
+    try:
+        from spider.pinduoduo import goods_mapping_store as ms
+
+        body = request.get_json(silent=True) or {}
+        incoming = body.get('mappings')
+        if not isinstance(incoming, dict):
+            return jsonify({'success': False, 'message': 'mappings 必须是对象（spuId → 条目列表）'}), 400
+
+        cleaned = {}
+        for spu, items in incoming.items():
+            if not isinstance(items, list):
+                continue
+            bucket = []
+            for raw in items:
+                if not isinstance(raw, dict):
+                    continue
+                e = ms.normalize_entry(raw)
+                if e['shop'] and e['goods_id']:
+                    bucket.append(e)
+            if bucket:
+                cleaned[str(spu).strip()] = bucket
+
+        if body.get('merge'):
+            current = ms.load_mappings()
+            current.update(cleaned)
+            final = current
+        else:
+            final = cleaned
+
+        ok = ms.save_mappings(final)
+        return jsonify({
+            'success': ok,
+            'message': f'已保存 {len(final)} 个 spuId 的映射' if ok else '保存失败',
+            'statistics': ms.build_statistics(final) if ok else {},
+        }), 200
+    except Exception as e:
+        routes_logger.error('保存商品映射异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bp.route('/goods-sync/mapping/confirm', methods=['POST'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '确认单条映射（改为已确认/已忽略/待审核）',
+    'parameters': [{
+        'in': 'body', 'name': 'body',
+        'schema': {
+            'type': 'object',
+            'required': ['spu_id', 'shop', 'goods_id'],
+            'properties': {
+                'spu_id': {'type': 'string'},
+                'shop': {'type': 'string'},
+                'goods_id': {'type': 'string'},
+                'audit': {'type': 'string', 'description': '已确认 / 已忽略 / 待审核'},
+                'action': {'type': 'string', 'description': '跟随主档 / 永不自动'},
+            },
+        },
+    }],
+    'responses': {200: {'description': '确认结果'}},
+})
+def pinduoduo_goods_sync_mapping_confirm():
+    """确认 / 忽略 / 复位单条映射。
+
+    只改指定条目，不动其他映射；返回更新后的统计供前端刷新。
+    """
+    try:
+        from spider.pinduoduo import goods_mapping_store as ms
+
+        body = request.get_json(silent=True) or {}
+        spu = str(body.get('spu_id') or '').strip()
+        shop = str(body.get('shop') or '').strip()
+        goods_id = str(body.get('goods_id') or '').strip()
+        if not spu or not shop or not goods_id:
+            return jsonify({'success': False, 'message': 'spu_id / shop / goods_id 均必填'}), 400
+
+        audit = str(body.get('audit') or ms.AUDIT_CONFIRMED).strip()
+        if audit not in ms.VALID_AUDIT:
+            return jsonify({
+                'success': False,
+                'message': f"audit 非法: {audit}（可选 {'/'.join(ms.VALID_AUDIT)}）",
+            }), 400
+
+        action = str(body.get('action') or '').strip()
+        if action and action not in ms.VALID_ACTIONS:
+            return jsonify({
+                'success': False,
+                'message': f"action 非法: {action}（可选 {'/'.join(ms.VALID_ACTIONS)}）",
+            }), 400
+
+        mappings = ms.load_mappings()
+        entries = mappings.get(spu) or []
+        hit = False
+        for raw in entries:
+            e = ms.normalize_entry(raw)
+            if e['shop'] == shop and e['goods_id'] == goods_id:
+                raw['audit'] = audit
+                if action:
+                    raw['action'] = action
+                raw['updated_at'] = datetime.now().isoformat(timespec='seconds')
+                hit = True
+                break
+
+        if not hit:
+            return jsonify({
+                'success': False,
+                'message': f'未找到该映射: spu={spu} shop={shop} goods_id={goods_id}',
+            }), 404
+
+        ok = ms.save_mappings(mappings)
+        return jsonify({
+            'success': ok,
+            'message': f'已设为「{audit}」' if ok else '保存失败',
+            'statistics': ms.build_statistics(mappings) if ok else {},
+        }), 200
+    except Exception as e:
+        routes_logger.error('确认商品映射异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bp.route('/goods-sync/mapping/confirm-batch', methods=['POST'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '批量确认映射（按当前计划里「待审核」的条目一次性确认）',
+    'parameters': [{
+        'in': 'body', 'name': 'body',
+        'schema': {
+            'type': 'object',
+            'properties': {
+                'audit': {'type': 'string', 'description': '默认 已确认'},
+                'only_below_threshold': {
+                    'type': 'boolean',
+                    'description': 'true=只确认主档库存已达阈值的那些（更保守）',
+                },
+                'min_score': {'type': 'number', 'description': '只确认置信度 >= 该值（默认 90）'},
+            },
+        },
+    }],
+    'responses': {200: {'description': '批量结果'}},
+})
+def pinduoduo_goods_sync_mapping_confirm_batch():
+    """批量确认待审核映射。
+
+    ``only_below_threshold=true`` 时只动「库存已达阈值」的条目 ——
+    这是更保守的用法：只对真正要下架的商品做确认。
+    """
+    try:
+        from spider.pinduoduo import goods_mapping_store as ms
+        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
+        from spider.pinduoduo.inventory_goods_sync import (
+            build_plan,
+            load_master_items,
+            resolve_threshold_config,
+        )
+        from config import Config
+
+        body = request.get_json(silent=True) or {}
+        audit = str(body.get('audit') or ms.AUDIT_CONFIRMED).strip()
+        if audit not in ms.VALID_AUDIT:
+            return jsonify({'success': False, 'message': f'audit 非法: {audit}'}), 400
+
+        only_below = bool(body.get('only_below_threshold'))
+        try:
+            min_score = float(body.get('min_score') if body.get('min_score') is not None else 90)
+        except (TypeError, ValueError):
+            min_score = 90.0
+
+        mappings = ms.load_mappings()
+
+        # 需要「库存已达阈值」的 spuId 集合时，跑一次只读计划（不查订单，快）
+        target_spus = None
+        if only_below:
+            try:
+                path = resolve_export_path(
+                    getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
+                    getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
+                )
+                snapshot = load_snapshot(path) if path else None
+                if snapshot is not None:
+                    plan = build_plan(
+                        snapshot,
+                        load_master_items(),
+                        threshold=None,
+                        thresholds_by_category=None,
+                        allowed_shops=None,
+                        order_guard_days=0,
+                        recent_order_titles=set(),
+                        mappings=mappings,
+                    )
+                    target_spus = {
+                        it.spu_id for it in plan.items
+                        if it.action in ('待审核', '无操作') and it.stock is not None and it.stock <= it.threshold
+                    }
+                    target_spus |= {m['spu_id'] for m in plan.unmapped_masters if m.get('needs_action')}
+            except Exception as e:
+                routes_logger.warning('批量确认：计算阈值内 spuId 失败，将退回全量: %s', e)
+                target_spus = None
+
+        changed = 0
+        skipped = 0
+        for spu, entries in mappings.items():
+            if target_spus is not None and spu not in target_spus:
+                continue
+            for raw in entries:
+                e = ms.normalize_entry(raw)
+                if not e['shop'] or not e['goods_id']:
+                    continue
+                # 目标状态就是当前状态 → 无需改动（复位/重复确认时幂等）
+                if e['audit'] == audit:
+                    continue
+                # 仅「待审核」才按 min_score 过滤；复位成其他状态时不看分数
+                if audit == ms.AUDIT_CONFIRMED and e['audit'] == ms.AUDIT_PENDING and e['score'] < min_score:
+                    skipped += 1
+                    continue
+                raw['audit'] = audit
+                raw['updated_at'] = datetime.now().isoformat(timespec='seconds')
+                changed += 1
+
+        ok = ms.save_mappings(mappings) if changed else True
+        return jsonify({
+            'success': ok,
+            'changed': changed,
+            'skipped_low_score': skipped,
+            'scope': '仅库存已达阈值' if target_spus is not None else '全部待审核',
+            'message': f'已确认 {changed} 条' + (f'，跳过低置信度 {skipped} 条' if skipped else ''),
+            'statistics': ms.build_statistics(mappings),
+        }), 200
+    except Exception as e:
+        routes_logger.error('批量确认映射异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bp.route('/goods-sync/apply', methods=['POST'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '★ 执行下架（真正调用 ERP 页面点「下架」）',
+    'description': (
+        '先按当前参数生成计划，再对「可执行」条目真正执行下架。'
+        '受四道保险约束：执行开关 PINDUODUO_GOODS_SYNC_APPLY、店铺白名单、'
+        '单次上限、近期有单保护（在计划阶段已过滤）。'
+        '传 confirm=false 时只做定位演练。'
+    ),
+    'parameters': [{
+        'in': 'body', 'name': 'body',
+        'schema': {
+            'type': 'object',
+            'properties': {
+                'confirm': {'type': 'boolean', 'description': 'true=真正下架；false/省略=只演练定位'},
+                'threshold': {'type': 'number'},
+                'allowed_shops': {'type': 'array', 'items': {'type': 'string'}},
+                'order_guard_days': {'type': 'integer'},
+                'goods_ids': {
+                    'type': 'array', 'items': {'type': 'string'},
+                    'description': '只执行指定的商品ID（用于灰度测试）',
+                },
+                'skip_order_guard': {'type': 'boolean'},
+            },
+        },
+    }],
+    'responses': {200: {'description': '执行结果'}},
+})
+def pinduoduo_goods_sync_apply():
+    """生成计划 → 取可执行项 → 在 ERP 页面执行下架。"""
+    try:
+        from config import Config
+        from spider.pinduoduo.flows.manage_goods import run_offsale, summarize
+        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
+        from spider.pinduoduo.inventory_goods_sync import (
+            build_plan,
+            fetch_recent_order_titles,
+            load_master_items,
+        )
+
+        body = request.get_json(silent=True) or {}
+        confirm = bool(body.get('confirm'))
+
+        pool = get_browser_pool()
+        if not pool:
+            return jsonify({'success': False, 'error': '浏览器池未初始化'}), 500
+
+        ov, _shops = _goods_sync_overrides(body)
+        if ov.get('_error'):
+            return jsonify({'success': False, 'error': ov['_error']}), 400
+
+        path = resolve_export_path(
+            ov.get('excel_path') or getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
+            getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
+        )
+        if path is None:
+            return jsonify({'success': False, 'error': '找不到店铺商品导出 xlsx'}), 200
+
+        snapshot = load_snapshot(path)
+        masters = load_master_items()
+
+        guard_days = ov.get('order_guard_days')
+        if guard_days is None:
+            guard_days = int(getattr(Config, 'PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS', 3) or 0)
+
+        titles = None
+        guard_error = None
+        skipped_guard = bool(ov.get('skip_order_guard'))
+        if guard_days > 0 and not skipped_guard:
+            try:
+                titles = fetch_recent_order_titles(guard_days)
+            except Exception as e:
+                guard_error = str(e)
+                # 下架方向：查不到订单 = 保护失效 → 拒绝执行（宁可不下，不可错下）
+                if confirm:
+                    return jsonify({
+                        'success': False,
+                        'error': f'近期订单查询失败，订单保护无法生效，已拒绝执行下架：{guard_error}',
+                        'hint': '可先排查 Nest 连接；或显式传 skip_order_guard=true 自行承担风险',
+                    }), 200
+                routes_logger.warning('下架演练：近期订单查询失败: %s', e)
+
+        plan = build_plan(
+            snapshot,
+            masters,
+            threshold=ov.get('threshold'),
+            thresholds_by_category=ov.get('thresholds_by_category'),
+            allowed_shops=ov.get('allowed_shops'),
+            order_guard_days=guard_days,
+            recent_order_titles=(set() if skipped_guard else titles),
+            max_per_run=int(getattr(Config, 'PINDUODUO_GOODS_SYNC_MAX_PER_RUN', 20) or 20),
+        )
+
+        targets = [
+            {'goods_id': it.goods_id, 'shop': it.shop, 'name': it.shop_name, 'spu_id': it.spu_id}
+            for it in plan.executable_items
+        ]
+
+        # 灰度测试：只跑指定商品ID
+        only_ids = body.get('goods_ids')
+        if isinstance(only_ids, list) and only_ids:
+            want = {str(x).strip() for x in only_ids if str(x).strip()}
+            before = len(targets)
+            targets = [t for t in targets if t['goods_id'] in want]
+            routes_logger.info('下架灰度过滤: %d → %d（限定 %s）', before, len(targets), sorted(want))
+
+        if not targets:
+            return jsonify({
+                'success': True,
+                'apply': confirm,
+                'dry_run': not confirm,
+                'message': '当前计划中没有可执行下架的商品',
+                'plan_counts': plan.to_dict()['counts'],
+                'offline': [], 'skipped': [], 'failed': [], 'blocked': [],
+            }), 200
+
+        def _run(page):
+            return run_offsale(page, targets, confirm=confirm)
+
+        result = pool.execute(_run, timeout=900)
+        doc = result if isinstance(result, dict) else {'success': False, 'error': str(result)}
+        doc.setdefault('plan_counts', plan.to_dict()['counts'])
+        doc['summary'] = summarize(doc) if isinstance(doc, dict) else ''
+        if guard_error:
+            doc['order_guard_error'] = guard_error
+        return jsonify(doc), 200
+    except Exception as e:
+        routes_logger.error('执行下架异常: %s', e, exc_info=True)
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@bp.route('/goods-sync/mapping/suggest', methods=['POST'])
+@swag_from({
+    'tags': ['拼多多 · 库存同步'],
+    'summary': '为无映射的主档商品生成建议映射（写入后均为待审核）',
+    'parameters': [{
+        'in': 'body', 'name': 'body',
+        'schema': {
+            'type': 'object',
+            'properties': {
+                'apply': {'type': 'boolean', 'description': 'true=写入映射表；false=只返回建议'},
+                'min_similarity': {'type': 'number', 'description': '模糊档阈值，默认 0.92'},
+                'excel_path': {'type': 'string'},
+            },
+        },
+    }],
+    'responses': {200: {'description': '建议列表'}},
+})
+def pinduoduo_goods_sync_mapping_suggest():
+    """自动建议映射（不覆盖已有条目，全部标为待审核）。"""
+    try:
+        from config import Config
+        from spider.pinduoduo import goods_mapping_store as ms
+        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
+        from spider.pinduoduo.inventory_goods_sync import load_master_items, suggest_mappings
+
+        body = request.get_json(silent=True) or {}
+        try:
+            min_sim = float(body.get('min_similarity') or 0.92)
+        except (TypeError, ValueError):
+            min_sim = 0.92
+
+        path = resolve_export_path(
+            str(body.get('excel_path') or getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', '')),
+            getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
+        )
+        if path is None:
+            return jsonify({'success': False, 'message': '找不到店铺商品导出 xlsx'}), 200
+
+        snapshot = load_snapshot(path)
+        masters = load_master_items()
+        current = ms.load_mappings()
+        suggestions = suggest_mappings(snapshot, masters, existing=current, min_similarity=min_sim)
+
+        saved = 0
+        stats_source = current
+        if body.get('apply'):
+            merged = ms.merge_suggestions(current, suggestions)
+            if ms.save_mappings(merged):
+                saved = len(suggestions)
+                stats_source = merged
+
+        by_src = {}
+        for s in suggestions:
+            by_src[s['source']] = by_src.get(s['source'], 0) + 1
+
+        return jsonify({
+            'success': True,
+            'suggestion_count': len(suggestions),
+            'by_source': by_src,
+            'saved': saved,
+            'suggestions': suggestions[:500],
+            'statistics': ms.build_statistics(stats_source),
+        }), 200
+    except Exception as e:
+        routes_logger.error('生成映射建议异常: %s', e, exc_info=True)
         return jsonify({'success': False, 'message': str(e)}), 500

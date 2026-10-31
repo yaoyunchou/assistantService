@@ -90,6 +90,66 @@ def feishu_status():
         return jsonify({'success': False, 'error': f'服务器内部错误: {str(e)}'}), 500
 
 
+@bp.route('/test/login-qr-alert', methods=['POST'])
+@swag_from({
+    'tags': ['飞书'],
+    'summary': '测试发送登录扫码加急通知（含占位二维码）',
+    'parameters': [{'in': 'body', 'name': 'body', 'schema': {'type': 'object', 'properties': {
+        'user_id': {'type': 'string'},
+        'force': {'type': 'boolean'},
+        'at_users': {'type': 'string', 'description': '逗号分隔工号或 open_id，Webhook 群消息 @ 提及'},
+    }}}],
+    'responses': {200: {'description': '成功'}, 500: {'description': '发送失败'}}
+})
+def feishu_test_login_qr_alert():
+    """测试发送登录扫码加急通知（红色 Webhook + 私信）。"""
+    try:
+        import base64
+        from notify import login_qr_alert
+
+        data = request.get_json() or {}
+        user_id = data.get('user_id')
+        force = bool(data.get('force'))
+        at_users = (data.get('at_users') or '').strip() or None
+        # 1x1 透明 PNG，仅用于测试卡片样式与 Webhook 通路
+        tiny_png = base64.b64encode(
+            bytes.fromhex(
+                '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489'
+                '0000000a49444154789c6300010000050001000d0a2db40000000049454e44ae426082'
+            )
+        ).decode('ascii')
+        image = f'data:image/png;base64,{tiny_png}'
+        success = login_qr_alert(
+            'pinduoduo',
+            title='测试 · ERP 订单同步',
+            description='这是一条测试消息，请忽略。正式环境会附带真实登录二维码。',
+            link_url='https://mms.pinduoduo.com/home',
+            link_text='打开拼多多商家后台',
+            image_base64=image,
+            user_id=user_id,
+            force=force,
+            at_users=at_users,
+        )
+        if success:
+            msg = '登录加急测试消息已发送'
+            if at_users:
+                from tools.feishu.contact_lookup import parse_mention_input, resolve_mention_targets
+                targets, unresolved = resolve_mention_targets(parse_mention_input(at_users))
+                if targets:
+                    names = ', '.join(
+                        f'{t.name or t.identifier}({t.open_id[:12]}…)'
+                        for t in targets
+                    )
+                    msg += f'；已 @ {names}'
+                if unresolved:
+                    msg += f'；未解析工号: {", ".join(unresolved)}'
+            return jsonify({'success': True, 'message': msg}), 200
+        return jsonify({'success': False, 'message': '消息发送失败，请检查 Webhook / 飞书应用配置'}), 500
+    except Exception as e:
+        routes_logger.error(f"测试登录加急通知异常: {e}", exc_info=True)
+        return jsonify({'success': False, 'error': f'服务器内部错误: {str(e)}'}), 500
+
+
 @bp.route('/test/login-alert', methods=['POST'])
 @swag_from({
     'tags': ['飞书'],
@@ -206,4 +266,50 @@ def feishu_test_card_message():
         }), 500
     except Exception as e:
         routes_logger.error(f"测试发送卡片消息异常: {e}", exc_info=True)
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@bp.route('/resolve-mentions', methods=['POST'])
+@swag_from({
+    'tags': ['飞书'],
+    'summary': '解析工号/open_id 为 @ 提及目标',
+    'parameters': [{
+        'in': 'body',
+        'name': 'body',
+        'required': True,
+        'schema': {
+            'type': 'object',
+            'properties': {'at_users': {'type': 'string'}},
+            'required': ['at_users'],
+        },
+    }],
+    'responses': {200: {'description': '解析结果'}, 400: {'description': '参数错误'}},
+})
+def feishu_resolve_mentions():
+    """将工号或 open_id 解析为飞书 open_id（用于 Webhook @ 提及）。"""
+    try:
+        from tools.feishu.contact_lookup import parse_mention_input, resolve_mention_targets
+
+        data = request.get_json() or {}
+        raw = (data.get('at_users') or '').strip()
+        if not raw:
+            return jsonify({'success': False, 'error': 'at_users 不能为空'}), 400
+
+        identifiers = parse_mention_input(raw)
+        targets, unresolved = resolve_mention_targets(identifiers)
+        return jsonify({
+            'success': True,
+            'targets': [
+                {
+                    'identifier': t.identifier,
+                    'open_id': t.open_id,
+                    'name': t.name,
+                    'employee_no': t.employee_no,
+                }
+                for t in targets
+            ],
+            'unresolved': unresolved,
+        }), 200
+    except Exception as e:
+        routes_logger.error(f"解析 @ 用户异常: {e}", exc_info=True)
         return jsonify({'success': False, 'error': str(e)}), 500

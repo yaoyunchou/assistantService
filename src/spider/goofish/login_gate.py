@@ -164,9 +164,15 @@ def _wait_login_poll(page: Page, target_url: str, timeout_sec: int) -> Dict[str,
 
 
 def notify_login_required() -> None:
-    """发飞书「需要重新登录」提醒（失败不影响主流程）。"""
+    """发飞书「需要重新登录」加急提醒（失败不影响主流程）。"""
     try:
-        from notify import login_alert
-        login_alert('goofish')
+        from notify import login_qr_alert
+        login_qr_alert(
+            'goofish',
+            title='闲鱼卖家 · 需要重新登录',
+            description='等待登录超时，请在助手弹出的 Chromium 窗口完成扫码。',
+            link_url='https://seller.goofish.com/',
+            link_text='打开闲鱼卖家后台',
+        )
     except Exception as exc:
         logger.debug('闲鱼登录提醒发送失败: %s', exc)

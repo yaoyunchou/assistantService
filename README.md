@@ -13,7 +13,7 @@
 - 📡 **途强助手** - 途强智能设备管理平台（iot.tqiot.com）自动化，支持自动登录与最近 30 天记录获取
 - 📦 **1688 订单提取** - 从 1688 待收货订单列表提取订单与收货信息，支持同步到飞书多维表格（Web 页与命令行脚本）
 - 🛍️ **淘宝商品上架** - Playwright 以图发品全链路（本地上传 → 主图审计/补救 → 类目确认 → 发布填表 → 提交 → Excel 回填）；数据目录 `C:\Users\yao\Desktop\work\电商数据\淘宝`；详见 `docs/淘宝商品上传/淘宝商品上传-Playwright开发文档.md`
-- 🐟 **闲鱼商品** - Playwright 自动化闲鱼卖家工作台：本地 Excel 队列发布（`/tools/goofish`）+ 在线商品管理（`/goofish/items`，上下架/改价改描述/删除）；取数以 `lib.mtop` 直调为主、DOM 抓取兜底；内置接口探测器 `POST /api/goofish/probe`；数据目录 `C:\Users\yao\Desktop\work\电商数据\闲鱼`；详见 `docs/goofish/闲鱼模块-Playwright开发文档.md`
+- 🐟 **闲鱼商品** - Playwright 自动化闲鱼卖家工作台：本地 Excel 队列发布（`/tools/goofish`）+ 在线商品管理（`/goofish/items`，上下架/改价改描述/删除）；取数以 `lib.mtop` 直调为主、DOM 抓取兜底；内置接口探测器 `POST /api/goofish/probe`；数据目录 `C:\Users\yao\Desktop\work\电商数据\闲鱼`；详见 `docs/modules/goofish/闲鱼模块-Playwright开发文档.md`
 - ⚡ **安特限时秒杀采集** - 对接 `https://pc.antexiadan.com` pcapi；浏览器采集/搜索前自动登录门禁（`.env`：`ANTEXIADAN_USERNAME` / `ANTEXIADAN_PASSWORD`）；支持 Chrome 扩展页内注入与 Python 直连 CLI；采集结果 POST 入库（MySQL），提供 products / batch 查询；**预售抢购**页 `/antexiadan/presale-rush`：开售前 20 分钟加购、到点结算（支付页人工确认）
 - ⚙️ **模块化配置** - 支持通过配置控制功能模块的启用/禁用和启动时机
 - 🔧 **可扩展架构** - 工具管理器设计，方便添加新工具
@@ -23,6 +23,7 @@
 - 📱 **API接口** - 提供完整的RESTful API接口
 - 🔌 **Socket.IO 客户端** - 对接 `docs/websocket-api.md`，Socket.IO path 默认 `/socket.io/`、监听事件 `forward`，默认连 `localhost:8080`（`assistantKey` 默认 `erp-001`，可由配置与环境变量覆盖），Flask/`main` 与开发模式子进程启动后自动连接，支持管理页连接/断开与配置保存；远端可通过 `assistant_http` / `forward`（`type: assistant_http`）下发类 axios 请求并由本机回包 `assistant_http_response`（含 `messageId`），详见 `docs/socketio-assistant-http.md`；多台助手经 CMS Nest 时使用固定 **`assistantKey`**；拼多多 ERP 直连助手或经 Nest 的路径、JWT、握手、`timeout`、`assistant_http` JSON 等一并见 **`docs/pinduoduo-erp-remote-api.md`**
 - ⏰ **定时任务** - APScheduler，支持「拼多多 ERP 订单同步」「拼多多库存（飞书 ERP→库存/日志）」等类型；默认种子含每日 12:00 / 18:00 ERP 同步，执行后飞书私聊结果摘要
+- 📉 **库存主档→店铺下架（设计阶段）** - 飞书库存主档低于阈值时同步下架店铺商品；先建映射表再执行，附覆盖率诊断脚本 `scripts/goods_mapping_report.py`，见 [设计方案](docs/prd/拼多多库存同步与商品下架-设计方案.md)
 - 💾 **低资源占用** - 优化资源使用，空闲时内存占用<200MB
 
 ## 技术栈
@@ -263,7 +264,7 @@ copy .env.example .env
 
 ```bash
 # 复制模块配置模板
-copy module_config.json.example module_config.json
+# 模块开关见根目录 module_config.toml（可参考 module_config.json.example 字段含义）
 
 # 编辑 module_config.json 文件，启用/禁用需要的模块
 ```
@@ -280,7 +281,7 @@ python src/main.py
 
 应用启动后：
 - 会在系统托盘显示图标
-- 自动打开窗口访问 `http://127.0.0.1:8889`
+- 自动打开窗口访问 `http://127.0.0.1:8887`（端口以 `PORT` / `app_config.toml` 为准）
 - 可以通过托盘图标控制应用
 
 **Mac / Linux Web 控制版**（Flask + 系统浏览器，无托盘/pywebview）：
@@ -396,7 +397,7 @@ result = await run_agent(
 
 **订单同步（ERP）**：
 
-- 侧栏进入 **订单同步**，或访问 `http://127.0.0.1:8889/pdd-erp-order-sync`（端口以实际配置为准）。
+- 侧栏进入 **订单同步**，或访问 `http://127.0.0.1:8887/pdd-erp-order-sync`（端口以 `PORT` 环境变量为准，默认 8887）。
 - 使用 `src/spider/pinduoduo/scripts/pdd-erp-order-all-table.js` 在 `https://mms.pinduoduo.com/erp/order/all` 页抓取 `beast-core-table` 数据；默认写入飞书表 `tblyAX9t4DJK2wuJ`（与视图 `vew1HQrDsN` 同属应用 `ORSHbpajoaANQ4sFg25c917jnTc`），可通过环境变量 `PINDUODUO_ERP_FEISHU_TABLE_ID` / 页面输入覆盖。
 - 若被登录拦截：发送飞书提醒、Webhook 卡片（若已配置）、并返回二维码供页面展示（与「同步 PDD 订单地址」一致）。
 - 飞书写入若有失败，`feishu_sync.message` 与接口 JSON 中的 `feishu_sync.failed_order_sns` 会列出对应**平台订单号**；应用日志与定时任务摘要中也会打印「失败订单号」行。
@@ -411,6 +412,30 @@ result = await run_agent(
 - **库存关联**（扣减日志表列）：用**库存信息表**中的短名称与 ERP「商品信息」算分。名称列默认依次尝试配置列、`商品名称`、`名称`、`产品名称` 及表头含「商品」且以「名称」结尾的列；也可用 **`PINDUODUO_INVENTORY_PRODUCT_NAME_FIELD`** 指定与飞书完全一致的列名。**分数 ≥ `PINDUODUO_INVENTORY_STOCK_LINK_MATCH_MIN_SCORE`（默认 80）且解析到名称**时写入该名称原文。**达标但未解析到名称**时写说明。**未匹配**时写入 `未匹配(分数/阈值)｜原因：…｜商品信息：…｜店铺：…`。权重见 **`PINDUODUO_INVENTORY_STOCK_LINK_WEIGHTS_JSON`** 或 `data.stock_link_score_weights`。
 - **手动触发**：`POST /api/pinduoduo/inventory-sync-from-erp-feishu`（JSON 可覆盖表 id、日期等，与任务 `data` 字段一致）。
 - **定时任务**：种子含 **`pdd_inventory_sync_from_erp_feishu`**（`pdd_inventory_sync`，默认 **`enabled`: false**），表 id 有默认值；确认指向正确飞书表后在任务页启用并调整 cron 即可。
+
+**库存主档 → 店铺商品下架（只读预览已上线）**：
+
+- 页面 **`/ecommerce/goods-sync`**：输入阈值/白名单，点「生成计划」看「该下架哪些店铺商品」。**只读，不会改动店铺**。
+- 设计方案与决策依据见 [`docs/prd/拼多多库存同步与商品下架-设计方案.md`](docs/prd/拼多多库存同步与商品下架-设计方案.md)。
+- **核心主张**：先建**映射表**（`spuId → 店铺+商品ID`），下架逻辑只吃映射结果，不靠名称硬匹配。
+- **参数抽离**（`.env` 可覆盖，无需改代码）：
+  - `PINDUODUO_GOODS_SYNC_STOCK_THRESHOLD`（默认 **5**）：主档库存 ≤ 该值 → 应下架
+  - `PINDUODUO_GOODS_SYNC_THRESHOLD_BY_CATEGORY`：分类覆盖，如 `{"食品类":2}`
+  - `PINDUODUO_GOODS_SYNC_ALLOWED_SHOPS`：店铺白名单
+  - `PINDUODUO_GOODS_SYNC_ORDER_GUARD_DAYS`（默认 3）：近期有单则不下架
+  - `PINDUODUO_GOODS_SYNC_APPLY`（默认 0）：执行开关（**执行器尚未实现，即使为 1 也不会下架**）
+- **API**：`GET /api/pinduoduo/goods-sync/config`、`POST /api/pinduoduo/goods-sync/preview`、`GET|POST /api/pinduoduo/goods-sync/mapping`、`POST /api/pinduoduo/goods-sync/mapping/suggest`
+- **实测结论（2026-10-29）**：
+  - 飞书主档 224 行仅覆盖「大鱼精选数码」一店（78.8%），其余 8 店命中率 0%，整体名称可对齐率 **30%**
+  - 业务假设已验证：主档库存 = 0 的 16 款在售列表一个不剩；在售商品主档库存最小值为 1
+  - 阈值 5 在 268 个在售商品中只命中 **2 个**（库存均为 1）
+- **诊断脚本**（改配置前先跑）：
+
+  ```bash
+  python scripts/goods_mapping_report.py --excel "docs/拼多多商品数据/店铺商品导出122690021990.xlsx"
+  ```
+
+  也可先 `lark-cli base +record-list ... --format json > x.json` 再用 `--feishu-json x.json` 离线跑。
 
 **API接口**：
 - `GET /api/pinduoduo/status` - 获取最后执行状态
@@ -505,8 +530,8 @@ set PYTHONPATH=src
 python -m unittest spider.goofish.test_item_list -v
 ```
 
-开发文档：`docs/goofish/闲鱼模块-Playwright开发文档.md`；
-后台探测记录：`docs/goofish/闲鱼后台-探测记录.md`。
+开发文档：`docs/modules/goofish/闲鱼模块-Playwright开发文档.md`；
+后台探测记录：`docs/modules/goofish/闲鱼后台-探测记录.md`。
 
 ### 途强助手
 
@@ -538,7 +563,7 @@ python -m unittest spider.goofish.test_item_list -v
 应用提供完整的RESTful API接口，详见 [API文档](docs/PROJECT_DOCUMENTATION.md#8-api接口文档)
 
 详细开发指南请参考：
-- [开发指南.md](docs/开发指南.md) - 完整开发技术文档
+- [开发指南.md](docs/guides/开发指南.md) - 完整开发技术文档
 - [配置说明.md](docs/配置说明.md) - 配置问题快速查找（系统托盘、开机自启动、打包配置）
 - [浏览器超时配置说明.md](docs/浏览器超时配置说明.md) - 浏览器操作超时控制详细说明
 
@@ -574,6 +599,14 @@ pyinstaller main.spec
 - **定时任务**：仓库根目录 `scheduler/tasks.toml` 会打入 `dist/如意助手/_internal/scheduler/`。重新打包前请在该文件中保存你的任务；若只改过 `dist` 里文件，`main.spec` 会清空 `dist` 后重建，未写回仓库的修改会丢失。
 - **JS 注入脚本**：`src/spider/pinduoduo/scripts/` 目录会打入 `_internal/spider/pinduoduo/scripts/`；新增脚本文件时务必检查 `main.spec` 的 `datas` 是否已包含。
 - 首次运行会自动添加到开机启动项
+
+## 文档与测试
+
+- **文档索引**：[`docs/README.md`](docs/README.md)（含 PRD、架构摘要、模块文档地图）
+- **产品需求**：[`docs/prd/如意助手-PRD.md`](docs/prd/如意助手-PRD.md)
+- **架构**：[`docs/architecture/project.md`](docs/architecture/project.md)、[`system-design-summary.md`](docs/architecture/system-design-summary.md)
+- **测试**：`pip install -r requirements-dev.txt` 后执行 `pytest tests/unit -q`；Playwright 集成加 `--run-playwright`（详见 [`docs/testing/README.md`](docs/testing/README.md)）
+- **变更日志**：[`docs/changelog/log.md`](docs/changelog/log.md)（`docs/log.md` 为重定向 stub）
 
 ## 开发指南
 
@@ -759,7 +792,7 @@ class MyTool:
 在 `src/config.py` 中可以配置：
 
 - `HOST`: 服务地址（默认: 127.0.0.1）
-- `PORT`: 服务端口（默认: 8099）
+- `PORT`: 服务端口（默认: 8887）
 - `HEADLESS`: 浏览器无头模式（默认: True）
 - `AUTO_OPEN_BROWSER`: 启动时自动打开浏览器（默认: True）
 - `TRAY_ENABLED`: 是否启用系统托盘（默认: True）
@@ -774,7 +807,7 @@ class MyTool:
 
 ### 2. 端口被占用
 
-**问题**: 提示端口8099已被占用
+**问题**: 提示端口已被占用（默认 8887）
 
 **解决**: 修改 `config.py` 中的 `PORT` 配置，或关闭占用端口的程序
 
@@ -801,7 +834,7 @@ class MyTool:
 
 ## 版本历史
 
-详见 [log.md](docs/log.md)
+详见 [changelog/log.md](docs/changelog/log.md)
 
 ## 许可证
 

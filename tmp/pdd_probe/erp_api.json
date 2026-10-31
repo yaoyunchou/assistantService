@@ -1,0 +1,149 @@
+{
+  "https://mms.pinduoduo.com/erp/order/audit": {
+    "url": "https://mms.pinduoduo.com/erp/order/audit",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "<!doctype html><html lang=\"zh-CN\"><head>\n  <script>window.__MMS_EXT_AUTOREPAIR_HOST_MAP__ = window.__MMS_EXT_AUTOREPAIR_HOST_MAP__ || {\"mms-static.pddpic.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"]};!function() {var __extends=this&&this.__extends||function(){var n=function(t,r){return(n=Object.setPrototypeOf||({__proto__:[]}instanceof Array?function(t,r){t.__proto__=r}:function(t,r){for(var e in r)Object.prototype.hasOwnProperty.call(r,e)&&(t[e]=r[e])}))(t,r)};return function(t,r){if(\"function\"!=typeof r&&null!==r)throw new TypeError(\"Class extends value \"+String(r)+\" is not a constructor or null\");function e(){this.constructor=t}n(t,r),t.prototype=null===r?Object.create(r):(e.prototype=r.prototype,new e)}}(),MMS_EXT_AUTOREPAIR_HOST_MAP=(window.__MMS_EXT_AUTOREPAIR_HOST_MAP__||(window.__MMS_EXT_AUTOREPAIR_HOST_MAP__={\"mms-static.pddpic.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"],\"mms-static.pinduoduo.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"]}),window.__MMS_EXT_AUTOREPAIR_HOST_MAP__),MMMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES=window.__MMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES__||30,currentRetryTime=0,AutoRepairError=function(r){function t(t){t=r.call(this,t)||this;return t.name=\"AutoRepairError\",t}return __extends(t,r),t}(Error);function throwErrorAsync(t,r){void 0===r&&(r=1e4),setTimeout(function(){throw new AutoRepairError(t)},r)}window.addEventListener(\"error\",function(t){var r,c,i,e,_,a,t=t.target;!(t instanceof HTMLScriptElement||t instanceof HTMLLinkElement)||0<=[\"preload\",\"prefetch\"].indexOf(t.rel)||(e=String(t.onerror),r=t.dataset&&(t.dataset.retryFlag||t.dataset.webpack||t.dataset.mfApp),0<e.indexOf(\"Loading chunk\")&&0<e.indexOf(\"failed\"))||r||0<e.indexOf(\"CSS_CHUNK_LOAD_FAILED\")||0<e.indexOf(\"Loading CSS chunk\")||r||MMMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES<currentRetryTime||(currentRetryTime+=1,c=t.src||t.href,i=(t.nodeName||\"\").toLowerCase(),(e=document.createElement(\"a\")).href=c,_=e.host,!(a=MMS_EXT_AUTOREPAIR_HOST_MAP[_]))||Ar"
+  },
+  "https://mms.pinduoduo.com/escort/order_flag/list": {
+    "url": "https://mms.pinduoduo.com/escort/order_flag/list",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[\n\t\t{\n\t\t\t\"enabled\":true,\n\t\t\t\"orderFlagId\":5,\n\t\t\t\"orderFlagName\":\"紫色\",\n\t\t\t\"type\":\"platform\"\n\t\t},\n\t\t{\n\t\t\t\"enabled\":true,\n\t\t\t\"orderFlagId\":1,\n\t\t\t\"orderFlagName\":\"红色\",\n\t\t\t\"type\":\"platform\"\n\t\t},\n\t\t{\n\t\t\t\"enabled\":true,\n\t\t\t\"orderFlagId\":3,\n\t\t\t\"orderFlagName\":\"绿色\",\n\t\t\t\"type\":\"platform\"\n\t\t},\n\t\t{\n\t\t\t\"enabled\":true,\n\t\t\t\"orderFlagId\":4,\n\t\t\t\"orderFlagName\":\"蓝色\",\n\t\t\t\"type\":\"platform\"\n\t\t},\n\t\t{\n\t\t\t\"enabled\":true,\n\t\t\t\"orderFlagId\":2,\n\t\t\t\"orderFlagName\":\"黄色\",\n\t\t\t\"type\":\"platform\"\n\t\t}\n\t],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/ship_address/list": {
+    "url": "https://mms.pinduoduo.com/escort/ship_address/list",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[\n\t\t{\n\t\t\t\"areaCode\":\"\",\n\t\t\t\"cellphone\":\"18124100815\",\n\t\t\t\"cityName\":\"深圳市\",\n\t\t\t\"countryName\":\"中国\",\n\t\t\t\"detail\":\"民治街道樟坑一区79栋\",\n\t\t\t\"districtName\":\"龙华区\",\n\t\t\t\"escortShipAddressId\":61446853508,\n\t\t\t\"extNumber\":\"\",\n\t\t\t\"fromMallId\":702937440,\n\t\t\t\"isCompletion\":true,\n\t\t\t\"isDefault\":true,\n\t\t\t\"isNeedMask\":true,\n\t\t\t\"mobileType\":0,\n\t\t\t\"provinceName\":\"广东省\",\n\t\t\t\"sender\":\"姚生\",\n\t\t\t\"shipAddressId\":5956366954921984\n\t\t}\n\t],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/mall/list": {
+    "url": "https://mms.pinduoduo.com/escort/mall/list",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":{\n\t\t\"escortUid\":54852347,\n\t\t\"hasMasterChangeApplication\":false,\n\t\t\"mallDTOList\":[\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":0,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":841035155,\n\t\t\t\t\"mallName\":\"大鱼文创店\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"open\":true,\n\t\t\t\t\"sort\":1,\n\t\t\t\t\"stageIdList\":[\n\t\t\t\t\t6\n\t\t\t\t]\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":61446853508,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":702937440,\n\t\t\t\t\"mallName\":\"鱼子酱数码\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"open\":true,\n\t\t\t\t\"sort\":2,\n\t\t\t\t\"stageIdList\":[\n\t\t\t\t\t4\n\t\t\t\t]\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":61446853508,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":293945707,\n\t\t\t\t\"mallName\":\"大鱼精选数码\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":1,\n\t\t\t\t\"open\":true,\n\t\t\t\t\"sort\":3,\n\t\t\t\t\"stageIdList\":[\n\t\t\t\t\t7\n\t\t\t\t]\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":0,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":912574992,\n\t\t\t\t\"mallName\":\"小鲨鱼折扣店\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"open\":true,\n\t\t\t\t\"sort\":500,\n\t\t\t\t\"stageIdList\":[\n\t\t\t\t\t3\n\t\t\t\t]\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":0,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":228112054,\n\t\t\t\t\"mallName\":\"匠品好物\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"open\":true,\n\t\t\t\t\"sort\":500,\n\t\t\t\t\"stageIdList\":[\n\t\t\t\t\t4\n\t\t\t\t]\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":0,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":126302890,\n\t\t\t\t\"mallName\":\"芸芸代购\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"open\":true,\n\t\t\t\t\"sort\":500,\n\t\t\t\t\"stageIdList\":[\n\t\t\t\t\t4\n\t\t\t\t]\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"escortShipAddressId\":0,\n\t\t\t\t\"isAutoMerge\":true,\n\t\t\t\t\"isInventorySync\":true,\n\t\t\t\t\"isSync\":true,\n\t\t\t\t\"mallId\":849486977,\n\t\t\t\t\"mallName\":\"彼选生活\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"open\":"
+  },
+  "https://mms.pinduoduo.com/escort/order/exception_summary": {
+    "url": "https://mms.pinduoduo.com/escort/order/exception_summary",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/janus/api/subSystem/getAuthToken": {
+    "url": "https://mms.pinduoduo.com/janus/api/subSystem/getAuthToken",
+    "status": 200,
+    "method": "POST",
+    "postData": "{\"subSystemId\":22}",
+    "body": "{\"success\":true,\"errorCode\":1000000,\"errorMsg\":null,\"result\":{\"authToken\":\"eyJ0IjoicFFvaTAvWFRyT1dOTUIySHYxNXdmRHhQL1UzMldCUXRseFlGMDRMWHFHMjFUZzl0ZWR3NFB3ZEgySW5rTnBJNSIsInYiOjEsInMiOjIyLCJtIjoyOTM5NDU3MDcsInUiOjE3MjQ2MzI5OH0\"}}"
+  },
+  "https://mms.pinduoduo.com/escort/warehouse/list": {
+    "url": "https://mms.pinduoduo.com/escort/warehouse/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{\"enabled\":true}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[\n\t\t{\n\t\t\t\"areaCode\":\"\",\n\t\t\t\"cellphone\":\"18124100815\",\n\t\t\t\"cityName\":\"深圳市\",\n\t\t\t\"clientId\":\"\",\n\t\t\t\"countryName\":\"中国\",\n\t\t\t\"detail\":\"民治街道樟坑一区79栋\",\n\t\t\t\"districtName\":\"龙华区\",\n\t\t\t\"enabled\":true,\n\t\t\t\"escortShipAddressId\":61446853508,\n\t\t\t\"excludeManageInventoryGoodsList\":[\n\t\t\t\t{\n\t\t\t\t\t\"goodsId\":61455192828,\n\t\t\t\t\t\"outerGoodsId\":\"dp3957000037248\"\n\t\t\t\t}\n\t\t\t],\n\t\t\t\"excludeManageInventorySkuList\":[],\n\t\t\t\"extNumber\":\"\",\n\t\t\t\"inventoryOutConfig\":1,\n\t\t\t\"isAutoPushGoodsToWms\":null,\n\t\t\t\"isCanNoShippingCheck\":true,\n\t\t\t\"isCompletion\":true,\n\t\t\t\"isDefault\":true,\n\t\t\t\"isManageInventory\":true,\n\t\t\t\"isNeedMask\":true,\n\t\t\t\"mobileType\":0,\n\t\t\t\"note\":\"\",\n\t\t\t\"provinceName\":\"广东省\",\n\t\t\t\"sender\":\"姚生\",\n\t\t\t\"type\":1,\n\t\t\t\"warehouseId\":56764231013,\n\t\t\t\"warehouseName\":\"默认仓库\",\n\t\t\t\"wmsUserName\":\"\",\n\t\t\t\"wmsWarehouseCode\":\"\"\n\t\t}\n\t],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/print_template/warehouse_template_list": {
+    "url": "https://mms.pinduoduo.com/escort/print_template/warehouse_template_list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[\n\t\t{\n\t\t\t\"addressType\":2,\n\t\t\t\"alarmThreshold\":null,\n\t\t\t\"branchCode\":\"1755366\",\n\t\t\t\"branchName\":\"深圳龙华区民治网点\",\n\t\t\t\"cellphone\":\"\",\n\t\t\t\"cityName\":\"\",\n\t\t\t\"content\":\"\",\n\t\t\t\"countryName\":\"\",\n\t\t\t\"defaultPrinter\":\"HPRT N31C\",\n\t\t\t\"detail\":\"\",\n\t\t\t\"districtName\":\"\",\n\t\t\t\"escortShipAddressId\":0,\n\t\t\t\"extendAttribute\":\"{\\\"checkedCustomizedList\\\":[{\\\"key\\\":\\\"orderGoodsInfo\\\",\\\"checkedList\\\":[\\\"goodsName\\\",\\\"skuName\\\",\\\"goodsNumber\\\",\\\"sellerNoteDetail\\\"],\\\"fontSize\\\":18,\\\"isBold\\\":true,\\\"position\\\":{\\\"left\\\":0,\\\"top\\\":0,\\\"width\\\":0.99,\\\"height\\\":0.5}},{\\\"key\\\":\\\"buyerNote\\\",\\\"position\\\":{\\\"left\\\":0,\\\"top\\\":0.51,\\\"width\\\":0.51,\\\"height\\\":0.15},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"buyerNote\\\"],\\\"fontSize\\\":14},{\\\"key\\\":\\\"sellerNote\\\",\\\"position\\\":{\\\"left\\\":0,\\\"top\\\":0.7,\\\"width\\\":0.51,\\\"height\\\":0.15},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"sellerNote\\\"],\\\"fontSize\\\":14},{\\\"key\\\":\\\"splitWatermark\\\",\\\"position\\\":{\\\"left\\\":0.85,\\\"top\\\":0,\\\"width\\\":0.14,\\\"height\\\":0.17},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"splitWatermark\\\"],\\\"fontSize\\\":18},{\\\"key\\\":\\\"multiplePackageWatermark\\\",\\\"position\\\":{\\\"left\\\":0.8,\\\"top\\\":0.17,\\\"width\\\":0.19,\\\"height\\\":0.17},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"multiplePackageWatermark\\\"],\\\"fontSize\\\":18},{\\\"key\\\":\\\"goodsNumberWatermark\\\",\\\"position\\\":{\\\"left\\\":0.5,\\\"top\\\":0.51,\\\"width\\\":0.49,\\\"height\\\":0.38},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"goodsNumberWatermark\\\"],\\\"fontSize\\\":50},{\\\"key\\\":\\\"printSn\\\",\\\"position\\\":{\\\"left\\\":0.68,\\\"top\\\":0.85,\\\"width\\\":0.31,\\\"height\\\":0.15},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"printSn\\\"],\\\"fontSize\\\":14}],\\\"customizedTextList\\\":[{\\\"key\\\":\\\"custom1\\\",\\\"position\\\":{\\\"left\\\":0.03,\\\"top\\\":0.23,\\\"width\\\":0.32,\\\"height\\\":0.17},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"custom1\\\"],\\\"fontSize\\\":14,\\\"content\\\":\\\"1\\\",\\\"checked\\\":false},{\\\"key\\\":\\\"custom2\\\",\\\"position\\\":{\\\"left\\\":0.35,\\\"top\\\":0.23,\\\"width\\\":0.32,\\\"height\\\":0.17},\\\"isBold\\\":false,\\\"checkedList\\\":[\\\"custom2\\\"],\\\"fontSize\\\":14,\\\"content\\\":\\\"\\\""
+  },
+  "https://mms.pinduoduo.com/escort/sku_category/list_tree": {
+    "url": "https://mms.pinduoduo.com/escort/sku_category/list_tree",
+    "status": 200,
+    "method": "POST",
+    "postData": "{\"parentCategoryId\":0}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/cloud_printer/list": {
+    "url": "https://mms.pinduoduo.com/escort/cloud_printer/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/order/summary": {
+    "url": "https://mms.pinduoduo.com/escort/order/summary",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":{\n\t\t\"checkedOrderCount\":12,\n\t\t\"orderExceptionList\":[],\n\t\t\"preSaleOrderCount\":0,\n\t\t\"waitCheckCommonOrderCount\":null,\n\t\t\"waitCheckOrderCount\":1,\n\t\t\"waitCheckSkuAutoMappingOrderCount\":null,\n\t\t\"waitShipExceptionOrderCount\":0\n\t},\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/honolulu/order/show_mms_erp": {
+    "url": "https://mms.pinduoduo.com/honolulu/order/show_mms_erp",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "{\"success\":true,\"errorCode\":1000000,\"errorMessage\":\"成功\",\"errorMsg\":\"成功\",\"result\":false,\"toast\":null}"
+  },
+  "https://mms.pinduoduo.com/escort/supplier/list": {
+    "url": "https://mms.pinduoduo.com/escort/supplier/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{\"enabled\":true}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/mall_group/list": {
+    "url": "https://mms.pinduoduo.com/escort/mall_group/list",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":{\n\t\t\"mallGroupDTOList\":[\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":841035155,\n\t\t\t\t\"mallName\":\"大鱼文创店\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":702937440,\n\t\t\t\t\"mallName\":\"鱼子酱数码\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":293945707,\n\t\t\t\t\"mallName\":\"大鱼精选数码\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":1,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":912574992,\n\t\t\t\t\"mallName\":\"小鲨鱼折扣店\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":228112054,\n\t\t\t\t\"mallName\":\"匠品好物\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":126302890,\n\t\t\t\t\"mallName\":\"芸芸代购\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":849486977,\n\t\t\t\t\"mallName\":\"彼选生活\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallGroupMallIdList\":[],\n\t\t\t\t\"mallGroupName\":\"\",\n\t\t\t\t\"mallId\":901344969,\n\t\t\t\t\"mallName\":\"乐品小卖铺\",\n\t\t\t\t\"mallNameAlias\":\"\",\n\t\t\t\t\"masterSlaveType\":2,\n\t\t\t\t\"permission\":null\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"isMallGroup\":false,\n\t\t\t\t\"mallGroupId\":null,\n\t\t\t\t\"mallG"
+  },
+  "https://mms.pinduoduo.com/erp/print/picking": {
+    "url": "https://mms.pinduoduo.com/erp/print/picking?iniframe=1&time=1793247202073",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "<!doctype html><html lang=\"zh-CN\"><head>\n  <script>window.__MMS_EXT_AUTOREPAIR_HOST_MAP__ = window.__MMS_EXT_AUTOREPAIR_HOST_MAP__ || {\"mms-static.pddpic.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"]};!function() {var __extends=this&&this.__extends||function(){var n=function(t,r){return(n=Object.setPrototypeOf||({__proto__:[]}instanceof Array?function(t,r){t.__proto__=r}:function(t,r){for(var e in r)Object.prototype.hasOwnProperty.call(r,e)&&(t[e]=r[e])}))(t,r)};return function(t,r){if(\"function\"!=typeof r&&null!==r)throw new TypeError(\"Class extends value \"+String(r)+\" is not a constructor or null\");function e(){this.constructor=t}n(t,r),t.prototype=null===r?Object.create(r):(e.prototype=r.prototype,new e)}}(),MMS_EXT_AUTOREPAIR_HOST_MAP=(window.__MMS_EXT_AUTOREPAIR_HOST_MAP__||(window.__MMS_EXT_AUTOREPAIR_HOST_MAP__={\"mms-static.pddpic.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"],\"mms-static.pinduoduo.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"]}),window.__MMS_EXT_AUTOREPAIR_HOST_MAP__),MMMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES=window.__MMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES__||30,currentRetryTime=0,AutoRepairError=function(r){function t(t){t=r.call(this,t)||this;return t.name=\"AutoRepairError\",t}return __extends(t,r),t}(Error);function throwErrorAsync(t,r){void 0===r&&(r=1e4),setTimeout(function(){throw new AutoRepairError(t)},r)}window.addEventListener(\"error\",function(t){var r,c,i,e,_,a,t=t.target;!(t instanceof HTMLScriptElement||t instanceof HTMLLinkElement)||0<=[\"preload\",\"prefetch\"].indexOf(t.rel)||(e=String(t.onerror),r=t.dataset&&(t.dataset.retryFlag||t.dataset.webpack||t.dataset.mfApp),0<e.indexOf(\"Loading chunk\")&&0<e.indexOf(\"failed\"))||r||0<e.indexOf(\"CSS_CHUNK_LOAD_FAILED\")||0<e.indexOf(\"Loading CSS chunk\")||r||MMMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES<currentRetryTime||(currentRetryTime+=1,c=t.src||t.href,i=(t.nodeName||\"\").toLowerCase(),(e=document.createElement(\"a\")).href=c,_=e.host,!(a=MMS_EXT_AUTOREPAIR_HOST_MAP[_]))||Ar"
+  },
+  "https://mms.pinduoduo.com/escort/print_template/ship_template_list": {
+    "url": "https://mms.pinduoduo.com/escort/print_template/ship_template_list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[\n\t\t{\n\t\t\t\"shippingId\":384,\n\t\t\t\"shippingName\":\"极兔速递\",\n\t\t\t\"templateDetailList\":[\n\t\t\t\t{\n\t\t\t\t\t\"printTemplateId\":74689363378,\n\t\t\t\t\t\"templateName\":\"通用极兔\",\n\t\t\t\t\t\"warehouseId\":56764231013,\n\t\t\t\t\t\"warehouseName\":\"默认仓库\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/address_package/list": {
+    "url": "https://mms.pinduoduo.com/escort/address_package/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":null,\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/order_exception/list": {
+    "url": "https://mms.pinduoduo.com/escort/order_exception/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":{\n\t\t\"exceptionList\":[\n\t\t\t{\n\t\t\t\t\"exceptionId\":1,\n\t\t\t\t\"exceptionName\":\"发生售后\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":3,\n\t\t\t\t\"exceptionName\":\"异常双地址\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":4,\n\t\t\t\t\"exceptionName\":\"修改地址\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":5,\n\t\t\t\t\"exceptionName\":\"修改备注\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":6,\n\t\t\t\t\"exceptionName\":\"从其他软件发货\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":7,\n\t\t\t\t\"exceptionName\":\"审核后改留言\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":10,\n\t\t\t\t\"exceptionName\":\"通知平台发货失败\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":15,\n\t\t\t\t\"exceptionName\":\"平台审核中\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":21,\n\t\t\t\t\"exceptionName\":\"云仓订单无法取消\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":22,\n\t\t\t\t\"exceptionName\":\"打单后修改规格\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"exceptionId\":23,\n\t\t\t\t\"exceptionName\":\"打单后部分订单修改规格\",\n\t\t\t\t\"type\":\"system\"\n\t\t\t}\n\t\t]\n\t},\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/user_query_config/list": {
+    "url": "https://mms.pinduoduo.com/escort/user_query_config/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{\"type\":1}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":[],\n\t\"success\":true\n}"
+  },
+  "https://mms.pinduoduo.com/escort/order/list": {
+    "url": "https://mms.pinduoduo.com/escort/order/list",
+    "status": 200,
+    "method": "POST",
+    "postData": "{\"mallIdList\":[],\"note\":\"\",\"systemOrPlatformOrderSn\":\"\",\"trackingNumber\":\"\",\"receiverName\":\"\",\"recipientInformationType\":\"default\",\"shippingUserType\":\"\",\"skuNumberTypeList\":[],\"giftTypes\":[],\"orderType\":\"\",\"createType\":\"\",\"shippingIdList\":[],\"printTemplateIdList\":[],\"orderStatus\":\"WAIT_CHECK\",\"orderExceptionIdList\":[],\"isNoticePlatformShipped\":null,\"isOrderGoodsRefund\":null,\"isPrintTracking\":null,\"hasTrackingNumber\":null,\"isWaybillCheck\":null,\"isWaybillWeight\":null,\"isPrintTakeGoods\":null,\"isConsolidate\":null,\"isPrintDispatch\":null,\"isPrintPicking\":null,\"isLikeAddress\":true,\"configAddressInfoList\":[],\"addressKeyList\":[],\"addressInfoList\":[],\"skuIdList\":[],\"platformSkuIdList\":[],\"warehouseId\":\"\",\"goodsIdList\":[],\"platformGoodsIdList\":[],\"orderFlagIdList\":[],\"goodsContainsType\":1,\"orderBy\":\"promiseShippingTime-orderId\",\"ascOrDesc\":\"ASC\",\"pageSize\":3000,\"page\":1,\"isSearchSplitGroupSku\":true}",
+    "body": "{\n\t\"errorCode\":20000,\n\t\"errorMsg\":\"\",\n\t\"result\":{\n\t\t\"list\":[\n\t\t\t{\n\t\t\t\t\"arkWmsOrderStatus\":null,\n\t\t\t\t\"autoCleanExceptionList\":[],\n\t\t\t\t\"blackShippingDescList\":[],\n\t\t\t\t\"blackShippingIdList\":[],\n\t\t\t\t\"buyerNote\":\"\",\n\t\t\t\t\"canMerge\":false,\n\t\t\t\t\"canMergeOrderIdList\":[],\n\t\t\t\t\"checkTime\":null,\n\t\t\t\t\"checkUserName\":\"\",\n\t\t\t\t\"checkedCanMerge\":false,\n\t\t\t\t\"checkedCanMergeOrderIdList\":[],\n\t\t\t\t\"cityId\":183,\n\t\t\t\t\"cityName\":\"黄冈市\",\n\t\t\t\t\"confirmTime\":\"2026-10-29 11:43:29\",\n\t\t\t\t\"consoOrderProperties\":[],\n\t\t\t\t\"consolidateSubType\":null,\n\t\t\t\t\"consolidateType\":null,\n\t\t\t\t\"createType\":1,\n\t\t\t\t\"decryptPlatformOrderSn\":\"261029-214108813741361\",\n\t\t\t\t\"discountAmount\":0,\n\t\t\t\t\"districtId\":1569,\n\t\t\t\t\"districtName\":\"浠水县\",\n\t\t\t\t\"doorDeliveryMallPlatformMix\":null,\n\t\t\t\t\"finalStatus\":\"WAIT_CHECK\",\n\t\t\t\t\"giftList\":[],\n\t\t\t\t\"giftMainPlatformOrderSn\":\"\",\n\t\t\t\t\"goodsAmount\":1318,\n\t\t\t\t\"goodsNumber\":1,\n\t\t\t\t\"identificationPlatformOrderSn\":\"\",\n\t\t\t\t\"identificationStatus\":null,\n\t\t\t\t\"identifyNumber\":\"\",\n\t\t\t\t\"isArkWms\":false,\n\t\t\t\t\"isDeleted\":false,\n\t\t\t\t\"isDeliveryVillage\":null,\n\t\t\t\t\"isException\":false,\n\t\t\t\t\"isFeeDoorDelivery\":null,\n\t\t\t\t\"isMerchantPromiseDelivery\":null,\n\t\t\t\t\"isNote\":false,\n\t\t\t\t\"isNoticePlatformShipped\":false,\n\t\t\t\t\"isOrderGoodsRefund\":null,\n\t\t\t\t\"isPlatformDoorDelivery\":false,\n\t\t\t\t\"isPlatformDoorDeliveryTagCode137\":false,\n\t\t\t\t\"isPlatformPromiseDelivery\":null,\n\t\t\t\t\"isPreSale\":false,\n\t\t\t\t\"isPrintDispatch\":false,\n\t\t\t\t\"isPrintPicking\":false,\n\t\t\t\t\"isPrintTakeGoods\":false,\n\t\t\t\t\"isPrintTracking\":false,\n\t\t\t\t\"isPromiseDelivery\":false,\n\t\t\t\t\"isSfPromiseDelivery\":null,\n\t\t\t\t\"isSkuAutoMapping\":true,\n\t\t\t\t\"isSubServiceType3\":null,\n\t\t\t\t\"isSubServiceType4\":null,\n\t\t\t\t\"isUrgedShipping\":false,\n\t\t\t\t\"isWarehouseDelivery\":null,\n\t\t\t\t\"isWaybillCheck\":false,\n\t\t\t\t\"isWaybillWeight\":false,\n\t\t\t\t\"mallId\":901344969,\n\t\t\t\t\"mallName\":\"乐品小卖铺\",\n\t\t\t\t\"mobile\":\"1*********9\",\n\t\t\t\t\"orderActionList\":[],\n\t\t\t\t\"orderAmount\":1318,\n\t\t\t\t\"orderChangeType\":1,\n\t\t\t\t\"orderExceptionIds\":\"\",\n\t\t\t\t\"orderFlagList\":[],\n\t\t\t\t\"orderGiftType\":null,\n\t\t\t\t\"orderGoodsList\":[\n\t"
+  },
+  "https://mms.pinduoduo.com/erp/order/all": {
+    "url": "https://mms.pinduoduo.com/erp/order/all",
+    "status": 200,
+    "method": "GET",
+    "postData": "",
+    "body": "<!doctype html><html lang=\"zh-CN\"><head>\n  <script>window.__MMS_EXT_AUTOREPAIR_HOST_MAP__ = window.__MMS_EXT_AUTOREPAIR_HOST_MAP__ || {\"mms-static.pddpic.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"]};!function() {var __extends=this&&this.__extends||function(){var n=function(t,r){return(n=Object.setPrototypeOf||({__proto__:[]}instanceof Array?function(t,r){t.__proto__=r}:function(t,r){for(var e in r)Object.prototype.hasOwnProperty.call(r,e)&&(t[e]=r[e])}))(t,r)};return function(t,r){if(\"function\"!=typeof r&&null!==r)throw new TypeError(\"Class extends value \"+String(r)+\" is not a constructor or null\");function e(){this.constructor=t}n(t,r),t.prototype=null===r?Object.create(r):(e.prototype=r.prototype,new e)}}(),MMS_EXT_AUTOREPAIR_HOST_MAP=(window.__MMS_EXT_AUTOREPAIR_HOST_MAP__||(window.__MMS_EXT_AUTOREPAIR_HOST_MAP__={\"mms-static.pddpic.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"],\"mms-static.pinduoduo.com\":[\"mms-static-2.pddpic.com\",\"mms-static-1.pddpic.com\"]}),window.__MMS_EXT_AUTOREPAIR_HOST_MAP__),MMMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES=window.__MMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES__||30,currentRetryTime=0,AutoRepairError=function(r){function t(t){t=r.call(this,t)||this;return t.name=\"AutoRepairError\",t}return __extends(t,r),t}(Error);function throwErrorAsync(t,r){void 0===r&&(r=1e4),setTimeout(function(){throw new AutoRepairError(t)},r)}window.addEventListener(\"error\",function(t){var r,c,i,e,_,a,t=t.target;!(t instanceof HTMLScriptElement||t instanceof HTMLLinkElement)||0<=[\"preload\",\"prefetch\"].indexOf(t.rel)||(e=String(t.onerror),r=t.dataset&&(t.dataset.retryFlag||t.dataset.webpack||t.dataset.mfApp),0<e.indexOf(\"Loading chunk\")&&0<e.indexOf(\"failed\"))||r||0<e.indexOf(\"CSS_CHUNK_LOAD_FAILED\")||0<e.indexOf(\"Loading CSS chunk\")||r||MMMS_EXT_AUTOREPAIR_MAX_RETRY_TIMES<currentRetryTime||(currentRetryTime+=1,c=t.src||t.href,i=(t.nodeName||\"\").toLowerCase(),(e=document.createElement(\"a\")).href=c,_=e.host,!(a=MMS_EXT_AUTOREPAIR_HOST_MAP[_]))||Ar"
+  }
+}

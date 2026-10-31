@@ -1,11 +1,10 @@
-"""拼多多 MMS 页面被重定向至登录时的统一处理（飞书提醒 + Webhook 二维码）。"""
+"""拼多多 MMS 页面被重定向至登录时的统一处理（飞书加急提醒 + Webhook 二维码）。"""
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
 from playwright.sync_api import Page
 
-from notify import login_alert as _notify_login_alert, NotifyEvent, NotifyLevel, NotifyChannel
 from utils.logger import get_logger
 
 logger = get_logger('PinduoduoLoginIntercept')
@@ -19,6 +18,7 @@ def handle_pdd_login_intercept(
     link_text: str,
     success_message_with_qr: Optional[str] = None,
     success_message_no_qr: Optional[str] = None,
+    force_notify: bool = False,
 ) -> Dict[str, Any]:
     """
     当前已在登录页（调用方应先判断 URL 含 login）。
@@ -29,31 +29,26 @@ def handle_pdd_login_intercept(
     from spider.pinduoduo.client import PinduoduoClient
 
     pd_client = PinduoduoClient(page=page)
-    try:
-        _notify_login_alert("pinduoduo")
-        logger.info('已发送拼多多需登录的飞书提醒')
-    except Exception as ex:
-        logger.warning('飞书登录提醒发送失败: %s', ex)
-
     qr_data = pd_client.show_login_qrcode(skip_initial_navigation=True)
+
     if qr_data and qr_data != 'ALREADY_LOGGED_IN':
         try:
-            from notify import notify
-            notify(NotifyEvent(
-                source="pinduoduo",
-                level=NotifyLevel.WARNING,
+            from notify import login_qr_alert
+            login_qr_alert(
+                'pinduoduo',
                 title=title,
                 description='需要登录拼多多商家后台，请尽快扫码。',
-                channel=NotifyChannel.FEISHU_WEBHOOK,
                 link_url=link_url,
                 link_text=link_text,
                 image_base64=qr_data,
-            ))
+                force=force_notify,
+            )
+            logger.info('已发送拼多多登录加急通知（含二维码）')
         except Exception as ex:
-            logger.warning('飞书 Webhook 登录通知发送失败: %s', ex, exc_info=True)
+            logger.warning('飞书登录加急通知发送失败: %s', ex, exc_info=True)
 
         msg = success_message_with_qr or (
-            '打开页面时被要求登录，请用拼多多 APP 扫码；二维码已返回前端展示，并已尝试飞书提醒。'
+            '打开页面时被要求登录，请用拼多多 APP 扫码；二维码已返回前端展示，并已尝试飞书加急提醒。'
         )
         return {
             'success': False,
@@ -62,6 +57,20 @@ def handle_pdd_login_intercept(
             'qrcode': qr_data,
             'page_url': page.url,
         }
+
+    try:
+        from notify import login_qr_alert
+        login_qr_alert(
+            'pinduoduo',
+            title=title,
+            description='已跳转登录页但未成功截取二维码，请在 Web 界面点击「重新登录」。',
+            link_url=link_url,
+            link_text=link_text,
+            image_base64=None,
+            force=force_notify,
+        )
+    except Exception as ex:
+        logger.warning('飞书登录加急通知（无二维码）发送失败: %s', ex)
 
     msg = success_message_no_qr or (
         '已跳转登录页但未成功截取二维码，请在本页点击「重新登录」完成扫码后再试。'

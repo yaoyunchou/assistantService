@@ -4,7 +4,7 @@
     "结构按 Alibaba mtop 通用外形构造（api / ret / data 三段），",
     "并刻意混用字段命名（itemId vs id、price vs soldPrice、itemStatus vs status）",
     "以验证 item_list.extract_items_from_payload 的宽松字段映射。",
-    "登录态探测拿到真实响应后，请用真实样本替换本文件（见 docs/goofish/闲鱼后台-探测记录.md 第 6 节）。"
+    "登录态探测拿到真实响应后，请用真实样本替换本文件（见 docs/modules/goofish/闲鱼后台-探测记录.md 第 6 节）。"
   ],
   "api": "mtop.alibaba.idle.seller.pc.item.list.query",
   "v": "1.0",

@@ -57,6 +57,22 @@ cookies/
 # User configuration
 module_config.json
 
+# Runtime data (SQLite, locked orders, local scheduler state)
+data/
+cache/
+*.sqlite
+*.sqlite3
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local debug artifacts
+_tmp_out.txt
+_run_match_out.json
+nest_ai_chat_body.json
+
 # Batch scripts (optional, uncomment if you don't want to track them)
 # *.bat
 *.exe

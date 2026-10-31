@@ -485,68 +485,28 @@ def sync_order_addresses_from_feishu_top_records(
 
     cur = (page.url or '').lower()
     if 'login' in cur:
-        from spider.pinduoduo.client import PinduoduoClient
+        from spider.pinduoduo.login_intercept import handle_pdd_login_intercept
 
-        pd_client = PinduoduoClient(page=page)
-        try:
-            from notify import login_alert as _notify_login_alert
-            _notify_login_alert("pinduoduo")
-            logger.info('已发送拼多多需登录的飞书提醒')
-        except Exception as ex:
-            logger.warning('飞书登录提醒发送失败: %s', ex)
-
-        qr_data = pd_client.show_login_qrcode(skip_initial_navigation=True)
         need_fill_summary = [
             {'record_id': x['record_id'], 'order_sn': x['order_sn']} for x in need_fill
         ]
-        if qr_data and qr_data != 'ALREADY_LOGGED_IN':
-            from tools.feishu.webhook.qudao_notify import (
-                CHANNEL_PINDUODUO,
-                get_custom_bot_keyword,
-                get_webhook_url,
-            )
-
-            wh = get_webhook_url(CHANNEL_PINDUODUO)
-            if wh:
-                try:
-                    from tools.feishu.webhook.notify import send_sync_notification
-
-                    send_sync_notification(
-                        webhook_url=wh,
-                        system_title='订单地址同步',
-                        description='需要登录拼多多商家后台，请尽快扫码。',
-                        link_url='https://mms.pinduoduo.com/orders/list',
-                        link_text='查看订单列表',
-                        image_base64=qr_data,
-                        custom_bot_keyword=get_custom_bot_keyword(CHANNEL_PINDUODUO),
-                    )
-                except Exception as ex:
-                    logger.warning('飞书 Webhook 登录通知发送失败: %s', ex, exc_info=True)
-            else:
-                logger.debug('未配置拼多多 Webhook（FEISHU_WEBHOOK_PINDUODUO / 内置默认），跳过')
-
-            return {
-                'success': False,
-                'intercepted': True,
-                'message': '打开订单列表时被要求登录，请用拼多多 APP 扫码；二维码已返回前端展示，并已尝试飞书提醒。',
-                'qrcode': qr_data,
-                'checked': checked,
-                'need_fill': need_fill_summary,
-                'view_id_used': vid,
-                'rows_scanned': rows_scanned,
-                'recent_days': recent_days,
-            }
-        return {
-            'success': False,
-            'intercepted': True,
-            'message': '已跳转登录页但未成功截取二维码，请在本页点击「重新登录」完成扫码后再试。',
-            'qrcode': None,
+        blocked = handle_pdd_login_intercept(
+            page,
+            title='订单地址同步',
+            link_url='https://mms.pinduoduo.com/orders/list',
+            link_text='查看订单列表',
+            success_message_with_qr=(
+                '打开订单列表时被要求登录，请用拼多多 APP 扫码；二维码已返回前端展示，并已尝试飞书加急提醒。'
+            ),
+        )
+        blocked.update({
             'checked': checked,
             'need_fill': need_fill_summary,
             'view_id_used': vid,
             'rows_scanned': rows_scanned,
             'recent_days': recent_days,
-        }
+        })
+        return blocked
 
     fill_result = fetch_and_update_addresses_impl(page, app_token, table_id, need_fill)
     out = {

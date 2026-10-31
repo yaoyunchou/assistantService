@@ -16,6 +16,7 @@ class NotifyLevel(str, Enum):
     SUCCESS = "success"
     WARNING = "warning"
     ERROR = "error"
+    URGENT = "urgent"  # 登录扫码等需立即处理
 
 
 class NotifyChannel(str, Enum):

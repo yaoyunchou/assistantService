@@ -3,22 +3,23 @@ Spider模块
 包含浏览器池管理和物流查询相关功能
 """
 
-# 浏览器池（通用基础设施）
-from .query_manager import BrowserPool, BrowserTimeoutError
-
-# 业务逻辑服务
-from .logistics_service import query_with_retry, batch_query_waybill_numbers
-
-# 底层查询功能
-from .logistics_query import get_logistics_info
-
 __all__ = [
-    # 浏览器池
     'BrowserPool',
     'BrowserTimeoutError',
-    # 业务服务
     'query_with_retry',
     'batch_query_waybill_numbers',
-    # 底层功能
     'get_logistics_info',
 ]
+
+
+def __getattr__(name: str):
+    if name in ('BrowserPool', 'BrowserTimeoutError'):
+        from .query_manager import BrowserPool, BrowserTimeoutError
+        return BrowserPool if name == 'BrowserPool' else BrowserTimeoutError
+    if name in ('query_with_retry', 'batch_query_waybill_numbers'):
+        from .logistics_service import query_with_retry, batch_query_waybill_numbers
+        return query_with_retry if name == 'query_with_retry' else batch_query_waybill_numbers
+    if name == 'get_logistics_info':
+        from .logistics_query import get_logistics_info
+        return get_logistics_info
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

@@ -17,12 +17,14 @@ from typing import Any, Dict, Optional
 
 # —— 模块标识（引用时请使用常量，避免手写字符串散落）——
 CHANNEL_PINDUODUO = 'pinduoduo'
+CHANNEL_PINDUODUO_LOGIN = 'pinduoduo_login'
 CHANNEL_ANTEXIADAN = 'antexiadan'
 CHANNEL_DEFAULT = 'default'  # 通用：读 FEISHU_SYNC_WEBHOOK_URL，无代码内默认 URL
 
 # 环境变量名 → 覆盖对应模块的 Webhook（非空则优先于下方代码默认值）
 _ENV_WEBHOOK_BY_CHANNEL: Dict[str, str] = {
     CHANNEL_PINDUODUO: 'FEISHU_WEBHOOK_PINDUODUO',
+    CHANNEL_PINDUODUO_LOGIN: 'FEISHU_WEBHOOK_PINDUODUO_LOGIN',
     CHANNEL_ANTEXIADAN: 'FEISHU_WEBHOOK_ANTEXIADAN',
     CHANNEL_DEFAULT: 'FEISHU_SYNC_WEBHOOK_URL',
 }
@@ -76,6 +78,22 @@ def get_webhook_url(channel: str) -> Optional[str]:
     return (os.getenv(_ENV_WEBHOOK_BY_CHANNEL[CHANNEL_DEFAULT]) or '').strip() or None
 
 
+def get_login_webhook_url(source: str) -> Optional[str]:
+    """
+    登录加急通知专用 Webhook。
+
+    拼多多：FEISHU_WEBHOOK_PINDUODUO_LOGIN，未配置则回退 FEISHU_WEBHOOK_PINDUODUO。
+    其它模块：与 get_webhook_url 相同。
+    """
+    ch = (source or '').strip().lower()
+    if ch == CHANNEL_PINDUODUO:
+        login_env = (os.getenv('FEISHU_WEBHOOK_PINDUODUO_LOGIN') or '').strip()
+        if login_env:
+            return login_env
+        return get_webhook_url(CHANNEL_PINDUODUO)
+    return get_webhook_url(ch or CHANNEL_DEFAULT)
+
+
 def get_custom_bot_keyword(channel: str) -> Optional[str]:
     """
     飞书自定义机器人「关键词」校验用：返回需写入卡片标题/正文的词；不需要时返回 None。
@@ -100,6 +118,8 @@ def send_channel_notification(
     link_text: str = '查看详情',
     header_template: str = 'blue',
     image_base64: Optional[str] = None,
+    urgent: bool = False,
+    card_type: str = 'task_report',
 ) -> Optional[Dict[str, Any]]:
     """
     按渠道发送飞书 Webhook 通知卡片（通用入口）。
@@ -151,6 +171,8 @@ def send_channel_notification(
             image_base64=image_base64,
             header_template=header_template,
             custom_bot_keyword=get_custom_bot_keyword(channel),
+            urgent=urgent,
+            card_type=card_type,
         )
         _logger.info('渠道 %s 飞书 Webhook 通知已发送', channel)
         return result

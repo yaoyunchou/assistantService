@@ -1,0 +1,707 @@
+{% extends "base.html" %}
+
+{% block title %}库存同步 · 店铺下架 - {{ config.APP_NAME }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .gs-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+    padding: 22px 24px;
+    margin-bottom: 20px;
+  }
+  .gs-card h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #2c3e50;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gs-desc {
+    color: #7f8c8d;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+  .gs-banner {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  .gs-banner.info { background: #e8f4fd; border-left: 4px solid #3498db; color: #21618c; }
+  .gs-banner.warn { background: #fff8e1; border-left: 4px solid #f39c12; color: #8a6100; }
+  .gs-banner.danger { background: #fdecea; border-left: 4px solid #e74c3c; color: #922b21; }
+  .gs-banner.ok { background: #eafaf1; border-left: 4px solid #2ecc71; color: #1d6f42; }
+  .gs-form { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+  .gs-field { display: flex; flex-direction: column; gap: 6px; }
+  .gs-field label { font-size: 12px; color: #5d6d7e; font-weight: 600; }
+  .gs-field input, .gs-field select {
+    padding: 8px 10px;
+    border: 1px solid #d5dbdb;
+    border-radius: 6px;
+    font-size: 13px;
+    min-width: 120px;
+  }
+  .gs-btn {
+    padding: 9px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #3498db;
+    color: #fff;
+  }
+  .gs-btn:hover { background: #2980b9; }
+  .gs-btn:disabled { opacity: .6; cursor: not-allowed; }
+  .gs-btn.ghost { background: #ecf0f1; color: #2c3e50; }
+  .gs-btn.ghost:hover { background: #d5dbdb; }
+  .gs-btn.green { background: #27ae60; }
+  .gs-btn.green:hover { background: #1e8449; }
+  .gs-btn.danger { background: #e74c3c; }
+  .gs-btn.danger:hover { background: #c0392b; }
+  .gs-exec-result {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    font-size: 12.5px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .gs-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+  .gs-stat {
+    flex: 1 1 130px;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .gs-stat .n { font-size: 22px; font-weight: 700; color: #2c3e50; line-height: 1.2; }
+  .gs-stat .l { font-size: 12px; color: #7f8c8d; margin-top: 4px; }
+  .gs-stat.hi { background: #fdecea; border-color: #f5b7b1; }
+  .gs-stat.hi .n { color: #c0392b; }
+  .gs-stat.mid { background: #fff8e1; border-color: #f9e79f; }
+  .gs-stat.mid .n { color: #b9770e; }
+  .gs-table-wrap { overflow-x: auto; }
+  table.gs-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.gs-table th {
+    background: #f4f6f7;
+    color: #5d6d7e;
+    font-weight: 600;
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 2px solid #e9ecef;
+    white-space: nowrap;
+  }
+  table.gs-table td { padding: 8px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+  table.gs-table tr:hover td { background: #fbfcfc; }
+  .gs-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .gs-tag.offline { background: #fdecea; color: #c0392b; }
+  .gs-tag.noop { background: #eafaf1; color: #1e8449; }
+  .gs-tag.pending { background: #fff8e1; color: #b9770e; }
+  .gs-tag.nomap { background: #f4f6f7; color: #566573; }
+  .gs-tag.blocked { background: #f5eef8; color: #7d3c98; }
+  .gs-tag.never { background: #eef2f7; color: #34495e; }
+  .gs-muted { color: #95a5a6; font-size: 11.5px; }
+  .gs-mono { font-family: Consolas, Monaco, monospace; font-size: 11.5px; color: #566573; }
+  .gs-empty { text-align: center; color: #95a5a6; padding: 30px 0; font-size: 13px; }
+  .gs-loading {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(255, 255, 255, .4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: gs-spin .8s linear infinite;
+    vertical-align: -2px;
+    margin-right: 6px;
+  }
+  @keyframes gs-spin { to { transform: rotate(360deg); } }
+  .gs-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e9ecef; margin-bottom: 16px; flex-wrap: wrap; }
+  .gs-tab {
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #7f8c8d;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    background: none;
+    border-top: none; border-left: none; border-right: none;
+  }
+  .gs-tab.active { color: #2980b9; border-bottom-color: #2980b9; }
+  .gs-tab .badge {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: #e9ecef;
+    color: #5d6d7e;
+    font-size: 11px;
+  }
+  .gs-tab.active .badge { background: #d6eaf8; color: #2471a3; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>库存同步 · 店铺商品下架</h2>
+  <p class="subtitle">
+    飞书库存主档（乐乐商品信息表）库存 ≤ 阈值时，定位对应店铺商品并下架。
+    当前为 <strong>只读预览</strong>：只产出计划，不会对店铺做任何修改。
+  </p>
+</div>
+
+<div id="gsApplyBanner"></div>
+
+<!-- 参数 -->
+<div class="gs-card">
+  <h3>同步参数</h3>
+  <div class="gs-desc">
+    阈值按「主档库存 ≤ N 则下架」判断。可分类覆盖，如 <code>{"食品类": 2, "护肤类": 0}</code>。
+    店铺白名单留空表示不限（建议第一期只放开已建映射的店铺）。
+  </div>
+  <div class="gs-form">
+    <div class="gs-field">
+      <label>全局阈值 (库存 ≤ N)</label>
+      <input id="gsThreshold" type="number" step="1" min="0" value="5">
+    </div>
+    <div class="gs-field">
+      <label>分类阈值覆盖 (JSON)</label>
+      <input id="gsByCategory" type="text" style="min-width:250px">
+    </div>
+    <div class="gs-field">
+      <label>店铺白名单 (逗号分隔)</label>
+      <input id="gsShops" type="text" style="min-width:220px" placeholder="留空 = 全部店铺">
+    </div>
+    <div class="gs-field">
+      <label>近期有单保护 (天)</label>
+      <input id="gsGuard" type="number" step="1" min="0" value="3">
+    </div>
+    <button class="gs-btn" id="gsPreviewBtn" onclick="gsRunPreview()">生成计划</button>
+    <button class="gs-btn ghost" onclick="gsLoadConfig()">重置为默认配置</button>
+  </div>
+  <div id="gsConfigHint" class="gs-muted" style="margin-top:12px"></div>
+</div>
+
+<!-- 统计 -->
+<div class="gs-card" id="gsResultCard" style="display:none">
+  <h3>计划概览 <span id="gsGenAt" class="gs-muted" style="font-weight:400"></span></h3>
+  <div id="gsBanners"></div>
+  <div class="gs-stats" id="gsStats"></div>
+
+  <div class="gs-tabs" id="gsTabs"></div>
+  <div class="gs-table-wrap" id="gsTableWrap"></div>
+
+  <div id="gsExecBar" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid #eee">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="gs-btn ghost" id="gsDryRunBtn" onclick="gsRunApply(false)">演练定位（不点下架）</button>
+      <button class="gs-btn danger" id="gsApplyBtn" onclick="gsRunApply(true)">执行下架</button>
+      <span class="gs-muted" id="gsExecHint"></span>
+    </div>
+    <div class="gs-exec-result" id="gsExecResult" style="display:none"></div>
+  </div>
+</div>
+
+<div class="gs-card">
+  <h3>映射表</h3>
+  <div class="gs-desc">
+    下架前必须有映射（<code>spuId → 店铺+商品ID</code>）。映射缺失时不猜测，一律进「待补映射」。
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <button class="gs-btn ghost" onclick="gsLoadMapping()">查看映射统计</button>
+    <button class="gs-btn green" id="gsSuggestBtn" onclick="gsRunSuggest(false)">生成建议（不保存）</button>
+    <button class="gs-btn" id="gsSuggestSaveBtn" onclick="gsRunSuggest(true)">生成并写入（待审核）</button>
+    <button class="gs-btn green" id="gsConfirmBelowBtn" onclick="gsConfirmBatch(true)">确认「已达阈值」的映射</button>
+    <button class="gs-btn ghost" id="gsConfirmAllBtn" onclick="gsConfirmBatch(false)">确认全部待审核</button>
+  </div>
+  <div class="gs-desc" style="margin-top:10px;margin-bottom:0">
+    推荐顺序：先「确认已达阈值」，再「生成计划」核对「可执行下架」列表。
+    「确认全部」会连同库存充足的商品一起确认（只是允许，不会触发下架）。
+  </div>
+  <div id="gsMappingBox" style="margin-top:14px"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const GS_ACTION_CLASS = {
+  '下架': 'offline', '无操作': 'noop', '待审核': 'pending',
+  '待补映射': 'nomap', '受阻': 'blocked', '永不自动': 'never'
+};
+
+let gsPlan = null;
+let gsActiveTab = 'exec';
+
+function gsEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function gsBanner(type, html) {
+  return `<div class="gs-banner ${type}">${html}</div>`;
+}
+
+async function gsLoadConfig() {
+  const hint = document.getElementById('gsConfigHint');
+  hint.textContent = '读取中…';
+  try {
+    const r = await fetch('/api/pinduoduo/goods-sync/config');
+    const d = await r.json();
+    if (!d.success) { hint.textContent = d.message || '读取失败'; return; }
+
+    const c = d.config || {};
+    document.getElementById('gsThreshold').value = c.threshold_default ?? 5;
+    document.getElementById('gsGuard').value = c.order_guard_days ?? 3;
+    document.getElementById('gsShops').value = (c.allowed_shops || []).join(',');
+    document.getElementById('gsByCategory').value =
+      c.thresholds_by_category && Object.keys(c.thresholds_by_category).length
+        ? JSON.stringify(c.thresholds_by_category) : '';
+
+    const apply = document.getElementById('gsApplyBanner');
+    apply.innerHTML = c.apply_enabled
+      ? gsBanner('danger', '<strong>执行开关已开启</strong>（PINDUODUO_GOODS_SYNC_APPLY）。' +
+          '本页仍只做预览；真正执行需走独立执行入口。')
+      : gsBanner('ok', '<strong>只读模式</strong>：执行开关 <code>PINDUODUO_GOODS_SYNC_APPLY=0</code>，' +
+          '任何操作都不会改动店铺商品。');
+
+    hint.textContent =
+      `主档表 ${c.master_table_id || '-'} · 单次上限 ${c.max_per_run ?? '-'} 条 · 导出目录 ${c.export_dir || '-'}`;
+  } catch (e) {
+    hint.textContent = '读取失败: ' + e;
+  }
+}
+
+function gsPayload() {
+  const body = {};
+  const thr = document.getElementById('gsThreshold').value.trim();
+  if (thr !== '') body.threshold = Number(thr);
+
+  const byCat = document.getElementById('gsByCategory').value.trim();
+  if (byCat) {
+    try { body.thresholds_by_category = JSON.parse(byCat); }
+    catch (e) { throw new Error('分类阈值不是合法 JSON'); }
+  }
+
+  const shops = document.getElementById('gsShops').value.trim();
+  body.allowed_shops = shops
+    ? shops.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+    : [];
+
+  const guard = document.getElementById('gsGuard').value.trim();
+  if (guard !== '') body.order_guard_days = Number(guard);
+  return body;
+}
+
+async function gsRunPreview() {
+  const btn = document.getElementById('gsPreviewBtn');
+  let body;
+  try { body = gsPayload(); }
+  catch (e) { alert(e.message); return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="gs-loading"></span>计算中';
+  try {
+    const r = await fetch('/api/pinduoduo/goods-sync/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (!d.success) { alert(d.message || '预览失败'); return; }
+    gsPlan = d;
+    gsRenderPlan(d);
+  } catch (e) {
+    alert('请求失败: ' + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '生成计划';
+  }
+}
+
+function gsRenderPlan(d) {
+  document.getElementById('gsResultCard').style.display = 'block';
+
+  const at = d.generated_at ? new Date(d.generated_at).toLocaleString('zh-CN') : '';
+  document.getElementById('gsGenAt').textContent = at ? `· ${at}` : '';
+
+  // Banner
+  const banners = [];
+  const cfg = d.config || {};
+  if (!d.order_guard_applied) {
+    if (d.order_guard_skipped) {
+      banners.push(gsBanner('warn',
+        '<strong>已主动跳过订单保护</strong>。本次计划<strong>未</strong>排除「近期有单」的商品，仅供调试查看，不可据此执行下架。'));
+    } else {
+      banners.push(gsBanner('warn',
+        '<strong>订单保护未生效</strong>：未能获取近期订单数据，本次计划<strong>未</strong>排除「近期有单」的商品。' +
+        '执行前请务必确认这些商品是否还在出单。' +
+        (d.order_guard_error ? `<br><span class="gs-muted">${gsEsc(d.order_guard_error)}</span>` : '')));
+    }
+  } else {
+    banners.push(gsBanner('info',
+      `订单保护已生效：近 <strong>${cfg.order_guard_days}</strong> 天有订单的商品不会自动下架。`));
+  }
+  const noMap = (d.unmapped_masters || []).length;
+  if (noMap) {
+    banners.push(gsBanner('warn',
+      `<strong>${noMap}</strong> 个主档商品没有映射，无法定位店铺商品。` +
+      '库存已达阈值也<strong>不会</strong>被执行 —— 下架不可逆，这里刻意不猜。请先在下方「映射表」补齐。'));
+  }
+  if (!(cfg.allowed_shops || []).length) {
+    banners.push(gsBanner('info',
+      '店铺白名单为空 = 不限制店铺。若主档尚未覆盖所有店铺，建议只放开已建映射的店铺。'));
+  }
+  (d.errors || []).forEach(e => banners.push(gsBanner('warn', gsEsc(e))));
+  document.getElementById('gsBanners').innerHTML = banners.join('');
+
+  // 统计卡
+  const c = d.counts || {};
+  const stats = [
+    { n: c.executable, l: '可执行下架', cls: c.executable ? 'hi' : '' },
+    { n: c.pending_audit, l: '待审核映射', cls: c.pending_audit ? 'mid' : '' },
+    { n: c.no_mapping, l: '待补映射（已达阈值）', cls: c.no_mapping ? 'mid' : '' },
+    { n: c.blocked, l: '受阻', cls: '' },
+    { n: c.noop, l: '无操作', cls: '' },
+    { n: c.master_rows, l: '主档行数', cls: '' },
+    { n: c.snapshot_goods, l: '店铺商品数', cls: '' }
+  ];
+  document.getElementById('gsStats').innerHTML = stats.map(s =>
+    `<div class="gs-stat ${s.cls}"><div class="n">${s.n ?? 0}</div><div class="l">${s.l}</div></div>`
+  ).join('');
+
+  // 执行区：只有存在「可执行下架」时才显示
+  const execBar = document.getElementById('gsExecBar');
+  const execHint = document.getElementById('gsExecHint');
+  if (c.executable > 0) {
+    execBar.style.display = 'block';
+    execHint.innerHTML = d.apply_enabled
+      ? `执行开关已开 · 将处理 <strong>${c.executable}</strong> 个商品`
+      : '执行开关 <code>PINDUODUO_GOODS_SYNC_APPLY</code> 未开启，点「执行下架」会被拒绝。演练不受影响。';
+  } else {
+    execBar.style.display = 'none';
+  }
+
+  // Tab
+  const items = d.items || [];
+  const execItems = items.filter(x => x.executable);
+  const pendItems = items.filter(x => x.action === '待审核');
+  const noMapItems = items.filter(x => x.action === '待补映射');
+  const blockItems = items.filter(x => x.action === '受阻');
+  const otherItems = items.filter(x => x.action === '无操作' || x.action === '永不自动');
+
+  const tabs = [
+    { k: 'exec', t: '可执行下架', n: execItems.length, rows: execItems },
+    { k: 'pending', t: '待审核', n: pendItems.length, rows: pendItems },
+    { k: 'nomap', t: '待补映射', n: noMapItems.length, rows: noMapItems },
+    { k: 'blocked', t: '受阻', n: blockItems.length, rows: blockItems },
+    { k: 'other', t: '无操作', n: otherItems.length, rows: otherItems }
+  ];
+  if (!tabs.some(t => t.k === gsActiveTab && t.n > 0)) {
+    gsActiveTab = (tabs.find(t => t.n > 0) || tabs[0]).k;
+  }
+
+  document.getElementById('gsTabs').innerHTML = tabs.map(t =>
+    `<button class="gs-tab ${t.k === gsActiveTab ? 'active' : ''}" onclick="gsSwitchTab('${t.k}')">` +
+    `${t.t}<span class="badge">${t.n}</span></button>`
+  ).join('');
+
+  gsRenderTable(tabs);
+}
+
+function gsSwitchTab(k) {
+  gsActiveTab = k;
+  if (gsPlan) gsRenderPlan(gsPlan);
+}
+
+function gsRenderTable(tabs) {
+  const tab = tabs.find(t => t.k === gsActiveTab) || tabs[0];
+  const wrap = document.getElementById('gsTableWrap');
+  if (!tab.rows.length) {
+    wrap.innerHTML = '<div class="gs-empty">此分类下没有记录</div>';
+    return;
+  }
+  const rows = tab.rows.map(it => {
+    const cls = GS_ACTION_CLASS[it.action] || '';
+    const warn = it.spec_warning
+      ? `<div class="gs-muted" title="名称差异较大">⚠ ${gsEsc(it.spec_warning)}</div>` : '';
+    const note = it.note
+      ? `<div class="gs-muted">${gsEsc(it.note)}</div>` : '';
+    const blockLabel = it.block_label
+      ? `<div class="gs-muted">${gsEsc(it.block_label)}</div>` : '';
+    return `<tr>
+      <td>${gsEsc(it.master_name)}${warn}</td>
+      <td class="gs-mono">${it.stock == null ? '-' : it.stock}</td>
+      <td class="gs-mono">${it.threshold}</td>
+      <td>${gsEsc(it.shop) || '<span class="gs-muted">-</span>'}</td>
+      <td class="gs-mono">${gsEsc(it.goods_id) || '-'}</td>
+      <td>${gsEsc(it.shop_goods_name) || '<span class="gs-muted">-</span>'}</td>
+      <td><span class="gs-tag ${cls}">${gsEsc(it.action)}</span>${blockLabel}${note}</td>
+      <td class="gs-muted">${gsEsc(it.mapping_source) || '-'}${it.mapping_audit ? ' / ' + gsEsc(it.mapping_audit) : ''}</td>
+      <td>${tab.k === 'pending' && it.executable === false && it.action === '待审核'
+        ? `<button class="gs-btn green" style="padding:4px 12px;font-size:12px" onclick="gsConfirmOne('${gsEsc(it.spu_id)}','${gsEsc(it.shop)}','${gsEsc(it.goods_id)}')">确认</button>`
+        : ''}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `<table class="gs-table">
+    <thead><tr>
+      <th>主档商品</th><th>库存</th><th>阈值</th><th>店铺</th>
+      <th>商品ID</th><th>店铺商品名</th><th>动作</th><th>映射来源</th><th></th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+async function gsConfirmOne(spuId, shop, goodsId) {
+  if (!confirm(`确认该映射？\n\n主档 spuId: ${spuId}\n店铺: ${shop}\n商品ID: ${goodsId}\n\n确认为「已确认」后，该商品才可能在库存达阈值时进入「可执行下架」。`)) {
+    return;
+  }
+  try {
+    const r = await fetch('/api/pinduoduo/goods-sync/mapping/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spu_id: spuId, shop, goods_id: goodsId, audit: '已确认' })
+    });
+    const d = await r.json();
+    if (!d.success) { alert(d.message || '确认失败'); return; }
+    alert('已确认。重新生成计划即可看到效果。');
+    gsRunPreview();
+  } catch (e) {
+    alert('请求失败: ' + e);
+  }
+}
+
+async function gsLoadMapping() {
+  const box = document.getElementById('gsMappingBox');
+  box.innerHTML = '<div class="gs-muted">读取中…</div>';
+  try {
+    const r = await fetch('/api/pinduoduo/goods-sync/mapping?limit=50');
+    const d = await r.json();
+    if (!d.success) { box.innerHTML = gsBanner('warn', gsEsc(d.message || '读取失败')); return; }
+
+    const s = d.statistics || {};
+    const byAudit = s.by_audit || {};
+    const bySource = s.by_source || {};
+    const byShop = s.by_shop || {};
+
+    let html = '<div class="gs-stats">' + [
+      { n: s.entry_count, l: '映射条目' },
+      { n: s.spu_count, l: '覆盖 spuId' },
+      { n: byAudit['已确认'], l: '已确认' },
+      { n: byAudit['待审核'], l: '待审核' },
+      { n: byAudit['已忽略'], l: '已忽略' },
+      { n: s.confirmed_rate + '%', l: '确认率' }
+    ].map(x => `<div class="gs-stat"><div class="n">${x.n ?? 0}</div><div class="l">${x.l}</div></div>`).join('') + '</div>';
+
+    if (Object.keys(bySource).length) {
+      html += '<div class="gs-desc">匹配来源：' +
+        Object.entries(bySource).map(([k, v]) => `${gsEsc(k)} ${v}`).join(' · ') + '</div>';
+    }
+    if (Object.keys(byShop).length) {
+      html += '<div class="gs-desc">按店铺：' +
+        Object.entries(byShop).map(([k, v]) => `${gsEsc(k)} ${v}`).join(' · ') + '</div>';
+    }
+    if (!s.entry_count) {
+      html += gsBanner('warn',
+        '映射表为空。请点「生成建议」先看能自动对上多少，确认后再「生成并写入」。');
+    }
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = gsBanner('warn', '读取失败: ' + gsEsc(e));
+  }
+}
+
+async function gsRunSuggest(apply) {
+  const btn = apply ? document.getElementById('gsSuggestSaveBtn') : document.getElementById('gsSuggestBtn');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="gs-loading"></span>处理中';
+  try {
+    const r = await fetch('/api/pinduoduo/goods-sync/mapping/suggest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apply: !!apply })
+    });
+    const d = await r.json();
+    if (!d.success) { alert(d.message || '生成失败'); return; }
+
+    const bySrc = d.by_source || {};
+    const cur = d.statistics || {};
+    let html;
+
+    if (d.suggestion_count === 0) {
+      const covered = cur.spu_count || 0;
+      html = gsBanner('ok',
+        `没有新的可建议映射。已有 <strong>${covered}</strong> 个 spuId 建立映射，` +
+        '自动建议只处理「尚无映射」的主档商品，因此本次为 0 条。' +
+        '<br>若要重新生成，需要先清空或调整 <code>config/goods_mapping.json</code> 中对应条目。');
+    } else {
+      html = gsBanner('info',
+        `生成 <strong>${d.suggestion_count}</strong> 条建议` +
+        (d.saved ? `，已写入 <strong>${d.saved}</strong> 条（状态：待审核）` : '（未写入）') +
+        '。来源：' + (Object.entries(bySrc).map(([k, v]) => `${gsEsc(k)} ${v}`).join(' · ') || '无'));
+    }
+
+    if (d.saved) {
+      html += gsBanner('warn',
+        '写入的映射全部是「待审核」，<strong>不会</strong>直接触发下架。' +
+        '需在飞书映射表里逐条确认为「已确认」，或调 API 批量确认。');
+    }
+
+    const sug = d.suggestions || [];
+    if (sug.length) {
+      html += '<div class="gs-table-wrap"><table class="gs-table"><thead><tr>' +
+        '<th>主档商品</th><th>店铺</th><th>商品ID</th><th>店铺商品名</th>' +
+        '<th>来源</th><th>分数</th></tr></thead><tbody>' +
+        sug.slice(0, 100).map(s => `<tr>
+          <td>${gsEsc(s.master_name)}</td>
+          <td>${gsEsc(s.shop)}</td>
+          <td class="gs-mono">${gsEsc(s.goods_id)}</td>
+          <td>${gsEsc(s.shop_name)}</td>
+          <td class="gs-muted">${gsEsc(s.source)}</td>
+          <td class="gs-mono">${s.score}</td>
+        </tr>`).join('') + '</tbody></table></div>';
+      if (sug.length > 100) {
+        html += `<div class="gs-muted" style="margin-top:8px">仅显示前 100 条，共 ${sug.length} 条</div>`;
+      }
+    }
+    document.getElementById('gsMappingBox').innerHTML = html;
+  } catch (e) {
+    alert('请求失败: ' + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+async function gsConfirmBatch(onlyBelow) {
+  const msg = onlyBelow
+    ? '将把「主档库存已达阈值」的待审核映射全部改为「已确认」。\n\n确认后这些商品才会进入「可执行下架」列表（仍不会真的下架）。\n\n继续？'
+    : '将把「全部」待审核映射改为「已确认」（含库存充足的商品）。\n\n继续？';
+  if (!confirm(msg)) return;
+
+  const btn = onlyBelow
+    ? document.getElementById('gsConfirmBelowBtn')
+    : document.getElementById('gsConfirmAllBtn');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="gs-loading"></span>处理中';
+  try {
+    const r = await fetch('/api/pinduoduo/goods-sync/mapping/confirm-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audit: '已确认', only_below_threshold: !!onlyBelow, min_score: 90 })
+    });
+    const d = await r.json();
+    if (!d.success) { alert(d.message || '批量确认失败'); return; }
+    alert(`${d.message}\n范围：${d.scope}`);
+    await gsLoadMapping();
+    gsRunPreview();
+  } catch (e) {
+    alert('请求失败: ' + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+async function gsRunApply(confirm) {
+  const btn = confirm
+    ? document.getElementById('gsApplyBtn')
+    : document.getElementById('gsDryRunBtn');
+
+  // 真正下架需二次确认，且把清单原文列出来
+  if (confirm) {
+    const items = (gsPlan && gsPlan.items || []).filter(x => x.executable);
+    const lines = items.map(x =>
+      `· ${x.master_name}（库存 ${x.stock}）→ ${x.shop} / ${x.goods_id}`).join('\n');
+    const ok = window.confirm(
+      `即将对 ${items.length} 个商品执行「下架」（不可逆）。\n\n${lines}\n\n` +
+      '下架后店铺将不再展示这些商品。确认继续？'
+    );
+    if (!ok) return;
+  }
+
+  const old = btn.textContent;
+  btn.disabled = true;
+  document.getElementById('gsDryRunBtn').disabled = true;
+  document.getElementById('gsApplyBtn').disabled = true;
+  btn.innerHTML = '<span class="gs-loading"></span>执行中';
+
+  try {
+    const body = gsPayload();
+    body.confirm = !!confirm;
+    if (window.__gsGrayIds && window.__gsGrayIds.length) {
+      body.goods_ids = window.__gsGrayIds;
+    }
+
+    const r = await fetch('/api/pinduoduo/goods-sync/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    gsRenderExecResult(d, confirm);
+  } catch (e) {
+    alert('请求失败: ' + e);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('gsDryRunBtn').disabled = false;
+    document.getElementById('gsApplyBtn').disabled = false;
+    btn.textContent = old;
+  }
+}
+
+function gsRenderExecResult(d, confirm) {
+  const box = document.getElementById('gsExecResult');
+  const lines = [];
+  const head = confirm ? '【实跑】' : '【演练】';
+  if (d.error) {
+    lines.push(gsBanner('danger', `执行失败：${gsEsc(d.error)}`));
+  } else {
+    lines.push(gsBanner('ok', `${head} ${gsEsc(d.summary || '已执行')}`));
+  }
+  if (d.message) lines.push(`<div class="gs-muted">${gsEsc(d.message)}</div>`);
+
+  const section = (title, arr, fmt) => {
+    if (!arr || !arr.length) return;
+    lines.push(`<div style="margin-top:8px"><strong>${title}（${arr.length}）</strong></div>`);
+    arr.forEach(x => lines.push(`<div class="gs-muted">· ${esc(fmt(x))}</div>`));
+  };
+  const esc = s => String(s);
+
+  section('已下架', d.offline, x =>
+    `${x.goodsId}${x.verified ? ' ✓已核实' : (x.dryRun ? ' （演练定位成功）' : ' （已提交待核）')}`);
+  section('跳过', d.skipped, x => `${x.goodsId}：${x.reason}`);
+  section('失败', d.failed, x => `${x.goodsId}：${x.reason}`);
+  section('前置拦截', d.blocked, x => `${x.goods_id || '-'}（${x.shop || '-'}）：${x.reason}`);
+
+  if (d.log && d.log.length) {
+    lines.push(`<div style="margin-top:8px"><strong>过程日志（${d.log.length}）</strong></div>`);
+    d.log.forEach(l => lines.push(`<div class="gs-muted">${l}</div>`));
+  }
+
+  box.innerHTML = lines.join('');
+  box.style.display = 'block';
+}
+
+gsLoadConfig();
+gsLoadMapping();
+</script>
+{% endblock %}
