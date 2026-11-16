@@ -29,6 +29,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from config import Config
 from spider.pinduoduo import goods_mapping_store as mapping_store
 from spider.pinduoduo.goods_name_utils import (
+    NOISE_WORDS,
     norm_name,
     norm_name_stripped,
     similarity,
@@ -598,6 +599,34 @@ def build_plan(
     return plan
 
 
+def _norm_reason(master_name: str, shop_name: str, norm_key: str, tier: str) -> str:
+    """生成「归一化命中」的推荐依据，说明两个名字差在哪。"""
+    if master_name == shop_name:
+        return f'{tier}后一致（原文也相同）'
+    # 找出归一前后的差异，便于人工核对
+    diffs = []
+    if master_name.strip() != shop_name.strip():
+        # 空白差异
+        def _ws(s: str) -> str:
+            return '有空格' if s != s.replace(' ', '') else '无空格'
+        if _ws(master_name) != _ws(shop_name):
+            diffs.append(f'空白差异（主档{_ws(master_name)} / 店铺{_ws(shop_name)}）')
+    if tier == '激进归一':
+        stripped_m = norm_name_stripped(master_name)
+        stripped_s = norm_name_stripped(shop_name)
+        removed = []
+        for w in NOISE_WORDS:
+            if (w in master_name) != (w in shop_name):
+                removed.append(w)
+        if removed:
+            diffs.append(f'剔除了营销词「{"、".join(removed[:5])}」')
+        if master_name != stripped_m or shop_name != stripped_s:
+            diffs.append('去掉了【】/到期说明/标点')
+    if not diffs:
+        diffs.append('仅全半角/标点/大小写差异')
+    return f'{tier}后一致（{"；".join(diffs)}）'
+
+
 def suggest_mappings(
     snapshot: GoodsSnapshot,
     masters: Sequence[MasterItem],
@@ -636,7 +665,8 @@ def suggest_mappings(
     suggestions: List[Dict[str, Any]] = []
     used: Set[str] = set()  # 店铺+商品ID 去重，避免一条店铺商品被多个主档抢占
 
-    def _emit(master: MasterItem, matches: List[ShopGoods], source: str, score: float) -> bool:
+    def _emit(master: MasterItem, matches: List[ShopGoods], source: str, score: float,
+              reason: str = '') -> bool:
         fresh = [g for g in matches if g.key() not in used]
         if not fresh:
             return False
@@ -649,6 +679,8 @@ def suggest_mappings(
                 'master_name': master.name,
                 'source': source,
                 'score': score,
+                # 推荐依据：一句话说明「为什么认为这两个是同一商品」，供人工核对
+                'reason': reason,
                 'audit': mapping_store.AUDIT_PENDING,
                 'action': mapping_store.ACTION_FOLLOW,
                 'remark': '自动建议，需人工确认',
@@ -664,24 +696,28 @@ def suggest_mappings(
         # 1) 商品编码（主档若有编码字段则优先；当前主档无此列，保留扩展位）
         code = str((master.raw or {}).get('商品编码') or '').strip()
         if code and code in by_code:
-            if _emit(master, by_code[code], mapping_store.SRC_EXACT, 100):
+            if _emit(master, by_code[code], mapping_store.SRC_EXACT, 100,
+                     f'商品编码完全一致（{code}）'):
                 continue
 
         # 2) 原文精确
         if name in by_raw:
-            if _emit(master, by_raw[name], mapping_store.SRC_EXACT, 100):
+            if _emit(master, by_raw[name], mapping_store.SRC_EXACT, 100,
+                     '商品名与主档【完全一致】（逐字相同，含空格与标点）'):
                 continue
 
         # 3) 保守归一
         k = norm_name(name)
         if k in by_norm:
-            if _emit(master, by_norm[k], mapping_store.SRC_NORMALIZED, 95):
+            if _emit(master, by_norm[k], mapping_store.SRC_NORMALIZED, 95,
+                     _norm_reason(name, by_norm[k][0].name, k, '保守归一')):
                 continue
 
         # 4) 激进归一
         ks = norm_name_stripped(name)
         if ks in by_strip:
-            if _emit(master, by_strip[ks], mapping_store.SRC_NORMALIZED, 90):
+            if _emit(master, by_strip[ks], mapping_store.SRC_NORMALIZED, 90,
+                     _norm_reason(name, by_strip[ks][0].name, ks, '激进归一')):
                 continue
 
         # 5) 模糊（高阈值）
@@ -696,7 +732,10 @@ def suggest_mappings(
             elif s == best_score and s >= min_similarity and best:
                 best.append(g)
         if best and best_score >= min_similarity:
-            _emit(master, best, mapping_store.SRC_AI, round(best_score * 100, 1))
+            pct = round(best_score * 100, 1)
+            _emit(master, best, mapping_store.SRC_AI, pct,
+                  f'名称相似度 {pct}%（≥{round(min_similarity*100)}% 阈值才入选）；'
+                  f'主档「{name}」≈ 店铺「{best[0].name}」')
 
     logger.info('生成映射建议: %d 条（全部待审核）', len(suggestions))
     return suggestions

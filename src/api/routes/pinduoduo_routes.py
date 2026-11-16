@@ -78,11 +78,18 @@ def pinduoduo_start_login():
 
         exec_timeout = 20 if refresh else 120
         qrcode_data = pool.execute(_run, timeout=exec_timeout)
+        if isinstance(qrcode_data, dict) and qrcode_data.get('account_login_error'):
+            return jsonify({
+                'success': False,
+                'account_login': True,
+                'error': qrcode_data['account_login_error'],
+            }), 200
         if qrcode_data == "ALREADY_LOGGED_IN":
             return jsonify({
                 'success': True,
                 'already_logged_in': True,
-                'message': '浏览器里已是登录态；若业务仍提示未登录，可关闭无头模式在弹出窗口确认，或清理 browser_data 后重试',
+                'account_login': True,
+                'message': '已使用账号登录',
             }), 200
         if not qrcode_data:
             return jsonify({
@@ -100,6 +107,46 @@ def pinduoduo_start_login():
         error_type = type(e).__name__
         routes_logger.error(f"[PinduoduoLogin] 启动拼多多登录异常: {error_type}: {error_msg}", exc_info=True)
         return jsonify({'success': False, 'error': f'服务器内部错误: {error_type}: {error_msg}'}), 500
+
+
+@bp.route('/login_audit', methods=['GET'])
+@swag_from({
+    'tags': ['拼多多'],
+    'summary': '查看账号密码登录审计（次数统计，用于排查风控）',
+    'responses': {200: {'description': '审计结果'}}
+})
+def pinduoduo_login_audit():
+    """查看账号密码登录的审计记录与今日节流状态。
+
+    Query:
+        days: 统计最近多少天，默认 7
+        limit: 返回的原始事件条数上限，默认 50
+    """
+    from flask import request
+    from spider.pinduoduo import login_audit
+
+    try:
+        days = max(1, min(90, int(request.args.get('days', 7))))
+    except (TypeError, ValueError):
+        days = 7
+    try:
+        limit = max(0, min(500, int(request.args.get('limit', 50))))
+    except (TypeError, ValueError):
+        limit = 50
+
+    try:
+        summary = login_audit.summarize(days=days)
+        gate = login_audit.check_login_allowed()
+        events = login_audit.read_events(limit=limit) if limit else []
+        return jsonify({
+            'success': True,
+            'summary': summary,
+            'gate': gate,
+            'recent_events': events,
+        }), 200
+    except Exception as e:
+        routes_logger.error("读取登录审计失败: %s", e, exc_info=True)
+        return jsonify({'success': False, 'error': f'读取登录审计失败: {e}'}), 500
 
 
 @bp.route('/check_login_complete', methods=['GET'])
@@ -1338,12 +1385,31 @@ def _goods_sync_overrides(body):
             out['order_guard_days'] = int(body['order_guard_days'])
         except (TypeError, ValueError):
             out['_error'] = f"order_guard_days 非法: {body['order_guard_days']!r}"
-    if 'excel_path' in body and str(body['excel_path'] or '').strip():
-        out['excel_path'] = str(body['excel_path']).strip()
     if 'skip_order_guard' in body:
         out['skip_order_guard'] = bool(body['skip_order_guard'])
     out.setdefault('allowed_shops', None)
     return out, resolve_allowed_shops(out.get('allowed_shops'))
+
+
+def _load_live_snapshot(pool):
+    """实时拉取全部店铺的商品快照（走 ERP 接口，不再读 Excel 导出）。
+
+    Returns:
+        GoodsSnapshot；浏览器池不可用时抛 RuntimeError。
+    """
+    from spider.pinduoduo.goods_snapshot import fetch_snapshot_via_pool
+
+    if not pool:
+        raise RuntimeError('浏览器池未初始化，无法实时获取店铺商品')
+    routes_logger.info('[GoodsSync] 实时拉取店铺商品（ERP 接口）…')
+    snap = fetch_snapshot_via_pool(pool)
+    routes_logger.info(
+        '[GoodsSync] 快照就绪: %d 条 / %d 个店铺（在架 %d）',
+        len(snap), len(snap.shops), len(snap.on_sale_items()),
+    )
+    if not snap.items:
+        raise RuntimeError('接口未返回任何店铺商品，请确认已登录且账号下有店铺')
+    return snap
 
 
 @bp.route('/goods-sync/config', methods=['GET'])
@@ -1370,8 +1436,8 @@ def pinduoduo_goods_sync_config():
                 'apply_enabled': bool(getattr(Config, 'PINDUODUO_GOODS_SYNC_APPLY', False)),
                 'master_app_token': getattr(Config, 'PINDUODUO_GOODS_MASTER_APP_TOKEN', ''),
                 'master_table_id': getattr(Config, 'PINDUODUO_GOODS_MASTER_TABLE_ID', ''),
-                'export_dir': getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', ''),
-                'export_xlsx': getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
+                'snapshot_source': 'erp_api',
+                'snapshot_note': '实时调用 ERP 商品接口，覆盖账号下全部店铺',
             },
         }), 200
     except Exception as e:
@@ -1393,7 +1459,6 @@ def pinduoduo_goods_sync_config():
                 'allowed_shops': {'type': 'array', 'items': {'type': 'string'}},
                 'order_guard_days': {'type': 'integer', 'description': '近期有单保护天数，0=关闭'},
                 'skip_order_guard': {'type': 'boolean', 'description': '跳过订单查询（调试用）'},
-                'excel_path': {'type': 'string', 'description': '指定导出文件'},
             },
         },
     }],
@@ -1402,7 +1467,6 @@ def pinduoduo_goods_sync_config():
 def pinduoduo_goods_sync_preview():
     """生成同步计划（只读）。"""
     try:
-        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
         from spider.pinduoduo.inventory_goods_sync import (
             build_plan,
             fetch_recent_order_titles,
@@ -1416,17 +1480,12 @@ def pinduoduo_goods_sync_preview():
 
         from config import Config
 
-        path = resolve_export_path(
-            ov.get('excel_path') or getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
-            getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
-        )
-        if path is None:
-            return jsonify({
-                'success': False,
-                'message': '找不到店铺商品导出 xlsx：请放到 docs/拼多多商品数据/ 或用 excel_path 指定',
-            }), 200
+        pool = get_browser_pool()
+        try:
+            snapshot = _load_live_snapshot(pool)
+        except Exception as e:
+            return jsonify({'success': False, 'message': f'获取店铺商品失败：{e}'}), 200
 
-        snapshot = load_snapshot(path)
         masters = load_master_items()
 
         guard_days = ov.get('order_guard_days')
@@ -1456,7 +1515,9 @@ def pinduoduo_goods_sync_preview():
         )
 
         doc = plan.to_dict()
-        doc['snapshot_source'] = str(path)
+        doc['snapshot_source'] = f"erp_api（实时，{snapshot.loaded_at:%Y-%m-%d %H:%M:%S}）" if snapshot.loaded_at else 'erp_api'
+        doc['snapshot_loaded_at'] = snapshot.loaded_at.isoformat(timespec='seconds') if snapshot.loaded_at else None
+        doc['snapshot_shops'] = snapshot.shop_counts()
         doc['order_guard_applied'] = titles is not None
         doc['order_guard_skipped'] = skipped
         if order_error:
@@ -1667,7 +1728,6 @@ def pinduoduo_goods_sync_mapping_confirm_batch():
     """
     try:
         from spider.pinduoduo import goods_mapping_store as ms
-        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
         from spider.pinduoduo.inventory_goods_sync import (
             build_plan,
             load_master_items,
@@ -1692,27 +1752,22 @@ def pinduoduo_goods_sync_mapping_confirm_batch():
         target_spus = None
         if only_below:
             try:
-                path = resolve_export_path(
-                    getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
-                    getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
+                snapshot = _load_live_snapshot(get_browser_pool())
+                plan = build_plan(
+                    snapshot,
+                    load_master_items(),
+                    threshold=None,
+                    thresholds_by_category=None,
+                    allowed_shops=None,
+                    order_guard_days=0,
+                    recent_order_titles=set(),
+                    mappings=mappings,
                 )
-                snapshot = load_snapshot(path) if path else None
-                if snapshot is not None:
-                    plan = build_plan(
-                        snapshot,
-                        load_master_items(),
-                        threshold=None,
-                        thresholds_by_category=None,
-                        allowed_shops=None,
-                        order_guard_days=0,
-                        recent_order_titles=set(),
-                        mappings=mappings,
-                    )
-                    target_spus = {
-                        it.spu_id for it in plan.items
-                        if it.action in ('待审核', '无操作') and it.stock is not None and it.stock <= it.threshold
-                    }
-                    target_spus |= {m['spu_id'] for m in plan.unmapped_masters if m.get('needs_action')}
+                target_spus = {
+                    it.spu_id for it in plan.items
+                    if it.action in ('待审核', '无操作') and it.stock is not None and it.stock <= it.threshold
+                }
+                target_spus |= {m['spu_id'] for m in plan.unmapped_masters if m.get('needs_action')}
             except Exception as e:
                 routes_logger.warning('批量确认：计算阈值内 spuId 失败，将退回全量: %s', e)
                 target_spus = None
@@ -1785,7 +1840,6 @@ def pinduoduo_goods_sync_apply():
     try:
         from config import Config
         from spider.pinduoduo.flows.manage_goods import run_offsale, summarize
-        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
         from spider.pinduoduo.inventory_goods_sync import (
             build_plan,
             fetch_recent_order_titles,
@@ -1803,14 +1857,11 @@ def pinduoduo_goods_sync_apply():
         if ov.get('_error'):
             return jsonify({'success': False, 'error': ov['_error']}), 400
 
-        path = resolve_export_path(
-            ov.get('excel_path') or getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', ''),
-            getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
-        )
-        if path is None:
-            return jsonify({'success': False, 'error': '找不到店铺商品导出 xlsx'}), 200
+        try:
+            snapshot = _load_live_snapshot(pool)
+        except Exception as e:
+            return jsonify({'success': False, 'error': f'获取店铺商品失败：{e}'}), 200
 
-        snapshot = load_snapshot(path)
         masters = load_master_items()
 
         guard_days = ov.get('order_guard_days')
@@ -1894,7 +1945,6 @@ def pinduoduo_goods_sync_apply():
             'properties': {
                 'apply': {'type': 'boolean', 'description': 'true=写入映射表；false=只返回建议'},
                 'min_similarity': {'type': 'number', 'description': '模糊档阈值，默认 0.92'},
-                'excel_path': {'type': 'string'},
             },
         },
     }],
@@ -1905,7 +1955,6 @@ def pinduoduo_goods_sync_mapping_suggest():
     try:
         from config import Config
         from spider.pinduoduo import goods_mapping_store as ms
-        from spider.pinduoduo.goods_snapshot import load_snapshot, resolve_export_path
         from spider.pinduoduo.inventory_goods_sync import load_master_items, suggest_mappings
 
         body = request.get_json(silent=True) or {}
@@ -1914,14 +1963,11 @@ def pinduoduo_goods_sync_mapping_suggest():
         except (TypeError, ValueError):
             min_sim = 0.92
 
-        path = resolve_export_path(
-            str(body.get('excel_path') or getattr(Config, 'PINDUODUO_GOODS_EXPORT_XLSX', '')),
-            getattr(Config, 'PINDUODUO_GOODS_EXPORT_DIR', 'docs/拼多多商品数据'),
-        )
-        if path is None:
-            return jsonify({'success': False, 'message': '找不到店铺商品导出 xlsx'}), 200
+        try:
+            snapshot = _load_live_snapshot(get_browser_pool())
+        except Exception as e:
+            return jsonify({'success': False, 'message': f'获取店铺商品失败：{e}'}), 200
 
-        snapshot = load_snapshot(path)
         masters = load_master_items()
         current = ms.load_mappings()
         suggestions = suggest_mappings(snapshot, masters, existing=current, min_similarity=min_sim)

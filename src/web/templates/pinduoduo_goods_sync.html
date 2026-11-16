@@ -281,7 +281,7 @@ async function gsLoadConfig() {
           '任何操作都不会改动店铺商品。');
 
     hint.textContent =
-      `主档表 ${c.master_table_id || '-'} · 单次上限 ${c.max_per_run ?? '-'} 条 · 导出目录 ${c.export_dir || '-'}`;
+      `主档表 ${c.master_table_id || '-'} · 单次上限 ${c.max_per_run ?? '-'} 条 · 商品数据：实时接口（全部店铺）`;
   } catch (e) {
     hint.textContent = '读取失败: ' + e;
   }
@@ -566,9 +566,21 @@ async function gsRunSuggest(apply) {
 
     const sug = d.suggestions || [];
     if (sug.length) {
+      // 匹配档位说明：让分数有据可查，而不是"凭感觉给分"
+      html += '<div class="gs-desc" style="margin-bottom:8px;line-height:1.8">' +
+        '<strong>匹配档位（严格顺序，命中即停）：</strong><br>' +
+        '① 商品编码一致 → <code>100</code> · ' +
+        '② 商品名<strong>逐字相同</strong> → <code>100</code> · ' +
+        '③ 保守归一（全半角/标点/空格）→ <code>95</code> · ' +
+        '④ 激进归一（额外剔除营销词、【】、到期说明）→ <code>90</code> · ' +
+        '⑤ 名称相似度 ≥ 92% → <code>相似度×100</code>' +
+        '<br><span class="gs-muted">全部建议均为「待审核」，不会自动下架；' +
+        '批量确认时分数 &lt; 90 的会被跳过。</span>' +
+        '</div>';
+
       html += '<div class="gs-table-wrap"><table class="gs-table"><thead><tr>' +
         '<th>主档商品</th><th>店铺</th><th>商品ID</th><th>店铺商品名</th>' +
-        '<th>来源</th><th>分数</th></tr></thead><tbody>' +
+        '<th>来源</th><th>分数</th><th style="min-width:260px">推荐依据</th></tr></thead><tbody>' +
         sug.slice(0, 100).map(s => `<tr>
           <td>${gsEsc(s.master_name)}</td>
           <td>${gsEsc(s.shop)}</td>
@@ -576,6 +588,7 @@ async function gsRunSuggest(apply) {
           <td>${gsEsc(s.shop_name)}</td>
           <td class="gs-muted">${gsEsc(s.source)}</td>
           <td class="gs-mono">${s.score}</td>
+          <td class="gs-muted" style="font-size:12px">${gsEsc(s.reason || '—')}</td>
         </tr>`).join('') + '</tbody></table></div>';
       if (sug.length > 100) {
         html += `<div class="gs-muted" style="margin-top:8px">仅显示前 100 条，共 ${sug.length} 条</div>`;

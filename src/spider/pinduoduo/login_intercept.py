@@ -31,6 +31,25 @@ def handle_pdd_login_intercept(
     pd_client = PinduoduoClient(page=page)
     qr_data = pd_client.show_login_qrcode(skip_initial_navigation=True)
 
+    if qr_data == 'ALREADY_LOGGED_IN':
+        return {
+            'success': False,
+            'intercepted': False,
+            'logged_in': True,
+            'message': '已使用账号登录，请再操作一次',
+            'qrcode': None,
+            'page_url': page.url,
+        }
+
+    if isinstance(qr_data, dict) and qr_data.get('account_login_error'):
+        return {
+            'success': False,
+            'intercepted': True,
+            'message': qr_data['account_login_error'],
+            'qrcode': None,
+            'page_url': page.url,
+        }
+
     if qr_data and qr_data != 'ALREADY_LOGGED_IN':
         try:
             from notify import login_qr_alert

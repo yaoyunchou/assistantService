@@ -1,50 +1,79 @@
-"""店铺商品快照：读取拼多多商家后台「商品管理 → 导出」的 xlsx。
+"""店铺商品快照：直接调用拼多多 ERP 接口实时获取（不再依赖 Excel 导出）。
 
-数据来源说明：
-- 导出文件列固定为 ``店铺名称 / 商品ID / 商品名称 / 商品编码 / 销售状态``。
-- ``商品ID`` 全表唯一，是店铺侧的**真正主键**（下架执行的目标）。
-- ``商品编码`` 实测填充率仅 1%，不能作为对齐主键，仅在对上时用作最强证据。
-- 同一款货会铺到多个店铺，跨店同名很常见（实测 38 组），因此**店铺名必须参与键**。
+历史与取舍
+----------
+初版读的是商家后台「商品管理 → 导出」的 xlsx，理由是"导出批量、稳定、免频繁请求"。
+实际用下来这条路径有三个硬伤：
 
-设计取舍：
-- 不做实时接口抓取，因为导出批量、稳定、免频繁请求；
-  实时校验留给真正执行下架的时刻（见 ``inventory_goods_sync`` 的 precheck）。
-- 导出目录约定 ``docs/拼多多商品数据/``，按文件名中的 12–13 位店铺 ID 命名，
-  取修改时间最新的一个文件；也可用配置显式指定。
+1. **必须人工导出** —— 不导出就没有数据，页面只能报「找不到 xlsx」；
+2. **按登录店铺隔离** —— 一次只能导一个店，9 个店要导 9 次再合并；
+3. **取最新文件靠 mtime** —— 极易选到几天前的旧文件，计划基于过期数据。
+
+现在改为直接调 ERP 侧接口，一次拿到全部店铺的商品列表。
+
+数据口径（实测，勿改）
+----------------------
+- ``mallGoodsList`` 的 ``status`` 入参**不生效**：传 onSale 和 offSale 返回的记录集合
+  并不互斥（实测 84 条在售全部包含在 100 条 offSale 里）。因此**不靠入参过滤**，
+  一律拉全量后按记录里的 ``goodsStatus`` 字段判定。
+- ``goodsStatus`` 取值：
+  - ``onSale``   → 在售
+  - ``soldOut``  → **已下架**（商家手动下架后的状态）→ 不算在架
+  - ``delete`` / 其他 → 不在架
+
+  实测分布（474 条 / 9 店）：``onSale`` 332、``soldOut`` 124、``delete`` 18。
+  早期版本误把 ``soldOut`` 当在架，导致 124 个已下架商品被列为"待下架"，
+  执行时才被 JS 以「已是下架状态」跳过，计划表严重失真。
+- ``platformGoodsId`` 全表唯一，是店铺侧的**真正主键**（下架执行的目标）。
+- ``platformGoodsOuterId``（商品编码）实测填充率极低，不能作对齐主键。
+- 同一款货会铺到多个店铺，跨店同名常见，因此键必须带店铺维
+  （``店铺\\x00商品ID``）。
 """
 from __future__ import annotations
 
-import re
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from utils.logger import get_logger
 
 logger = get_logger('PinduoduoGoodsSnapshot')
 
-# 导出表头（顺序与拼多多后台一致，但读取按名称定位，允许列顺序变化）
-COL_SHOP = '店铺名称'
-COL_GOODS_ID = '商品ID'
-COL_NAME = '商品名称'
-COL_CODE = '商品编码'
-COL_STATUS = '销售状态'
-# 其他常见状态列名（多 sheet 分店格式里叫「状态」）
-COL_STATUS_ALIASES = ('销售状态', '状态', '商品状态', '上架状态')
+# 接口返回字段 → 内部字段
+F_SHOP_ID = 'mallId'
+F_SHOP_NAME = 'mallName'
+F_GOODS_ID = 'platformGoodsId'
+F_NAME = 'platformGoodsName'
+F_CODE = 'platformGoodsOuterId'
+F_STATUS = 'goodsStatus'
 
-REQUIRED_COLS = (COL_SHOP, COL_GOODS_ID, COL_NAME)
+# 「在售」判定（goodsStatus）
+STATUS_ON_SALE = 'onSale'
+STATUS_SOLD_OUT = 'soldOut'
+# 只有在售算在架。
+# ⚠️ `soldOut` 是「已下架」，**不是**「售罄但在架」（2026-11-07 用户确认）：
+#   商家在后台手动下架商品后，接口返回的就是 soldOut。
+#   早期版本把 soldOut 当在架，导致 124 个已下架商品被误判为"仍需下架"，
+#   执行时才被 JS 以「已是下架状态」跳过 —— 计划表因此失真。
+ON_SHELF_STATUSES = (STATUS_ON_SALE,)
 
-# 「在售」判定：导出里的销售状态文案
-ON_SALE_KEYWORDS = ('在售', '出售中', '上架')
-OFF_SALE_KEYWORDS = ('已下架', '下架', '仓库中')
-# 「售罄」在架但无库存，语义上仍属在售（不应被当作已下架而跳过下架动作）
-SOLD_OUT_KEYWORDS = ('售罄',)
+# 兼容中文状态文案（旧 Excel 口径 / 手工数据 / 其他调用方可能传中文）
+# 注意：「售罄」也视为不在架，与 soldOut 口径保持一致
+ON_SHELF_LABELS = ('在售中', '在售', '出售中', '上架', '销售中')
+OFF_SHELF_LABELS = ('已下架', '下架', '仓库中', '已删除', '删除', '已售罄', '售罄')
+
+# 状态中文标签（与旧 Excel 口径保持一致，前端/日志无需改动）
+STATUS_LABELS = {
+    STATUS_ON_SALE: '在售中',
+    STATUS_SOLD_OUT: '已售罄',
+    'delete': '已删除',
+}
 
 
 @dataclass
 class ShopGoods:
-    """一条店铺商品（一行导出记录）。"""
+    """一条店铺商品。"""
 
     shop: str
     goods_id: str
@@ -52,24 +81,25 @@ class ShopGoods:
     status: str
     code: str = ''
     row_index: int = 0
+    shop_id: str = ''
     extra: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def is_on_sale(self) -> bool:
-        """是否在架。
+        """是否在售（在架）。
 
-        「已下架」含「下架」子串，故必须**先判否定**再判肯定，否则会被「在售」
-        误伤。另外「售罄」虽然没货，商品仍在架上，因此视为在售
-        （否则会跳过下架动作，货架继续展示无货商品）。
+        ⚠️ ``soldOut`` **不算**在架 —— 它是商家手动下架后的状态，不是"售罄但有货架"。
+        同时兼容英文 ``goodsStatus``（接口口径）与中文状态文案（旧 Excel 口径）。
         """
         s = (self.status or '').strip()
         if not s:
             return False
-        if any(k in s for k in SOLD_OUT_KEYWORDS):
+        if s in ON_SHELF_STATUSES:
             return True
-        if any(k in s for k in OFF_SALE_KEYWORDS):
+        # 先判否定再判肯定：「已下架」含「下架」子串，顺序反了会把在售误伤
+        if any(k in s for k in OFF_SHELF_LABELS):
             return False
-        return any(k in s for k in ON_SALE_KEYWORDS)
+        return any(k in s for k in ON_SHELF_LABELS)
 
     def key(self) -> str:
         """全表唯一键：店铺 + 商品ID。"""
@@ -78,9 +108,11 @@ class ShopGoods:
     def to_dict(self) -> Dict[str, Any]:
         return {
             'shop': self.shop,
+            'shop_id': self.shop_id,
             'goods_id': self.goods_id,
             'name': self.name,
             'status': self.status,
+            'status_label': STATUS_LABELS.get(self.status, self.status),
             'code': self.code,
             'row_index': self.row_index,
             'is_on_sale': self.is_on_sale,
@@ -89,10 +121,10 @@ class ShopGoods:
 
 @dataclass
 class GoodsSnapshot:
-    """一次导出的完整快照。"""
+    """一次实时拉取的完整快照。"""
 
     items: List[ShopGoods] = field(default_factory=list)
-    source_path: Optional[Path] = None
+    source: str = 'erp_api'
     loaded_at: Optional[datetime] = None
 
     def __len__(self) -> int:
@@ -115,262 +147,182 @@ class GoodsSnapshot:
         return [it for it in self.items if it.is_on_sale]
 
 
-def _cell_text(v: Any) -> str:
+def _text(v: Any) -> str:
     if v is None:
         return ''
     if isinstance(v, float) and v == int(v):
-        # Excel 里 12 位数字常被读成 float，直接 str 会得到 1.0105e+12
         return str(int(v))
     return str(v).strip()
 
 
-def resolve_export_path(
-    explicit: str = '',
-    search_dir: str = 'docs/拼多多商品数据',
-) -> Optional[Path]:
-    """定位店铺商品导出 xlsx。
+# ── 页面内调用的 JS ────────────────────────────────────────
+# 为什么在页面里 fetch：接口需要登录态的 cookie + 平台自动生成的请求头，
+# 在页面上下文里调用才能带上，外部进程直连会被判定未授权。
+FETCH_ALL_JS = r"""
+async (args) => {
+  const { apiPath, mallIds, pageSize } = args;
+  const out = { items: [], errors: [], pages: 0 };
+  let page = 1;
+  const seen = new Set();
+  while (page <= 60) {
+    const payload = {
+      mallIdList: mallIds && mallIds.length ? mallIds : null,
+      status: 'offSale',        // 入参不生效，仅兼容旧签名
+      page,
+      pageSize: pageSize || 500,
+      hasOuterId: null,
+    };
+    let d = null;
+    try {
+      const r = await fetch(apiPath, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        credentials: 'include',
+      });
+      const t = await r.text();
+      d = JSON.parse(t);
+    } catch (e) {
+      out.errors.push('page' + page + ': ' + String(e).slice(0, 80));
+      break;
+    }
+    if (!d || d.errorCode !== 20000) {
+      out.errors.push('page' + page + ': ' + String((d && d.errorMsg) || 'bad response').slice(0, 120));
+      break;
+    }
+    const res = d.result || {};
+    const list = res.list || [];
+    for (const g of list) {
+      const id = String(g.platformGoodsId || '');
+      if (id && !seen.has(id + '|' + (g.mallId || ''))) {
+        seen.add(id + '|' + (g.mallId || ''));
+        out.items.push(g);
+      }
+    }
+    out.pages = page;
+    const total = Number(res.total || 0);
+    if (!list.length || (total && out.items.length >= total)) break;
+    page += 1;
+    await new Promise(r => setTimeout(r, 400));   // 节流，避免「操作太过频繁」
+  }
+  return out;
+}
+"""
 
-    优先级：``explicit`` 全路径 > ``search_dir`` 下最新修改的 ``*.xlsx``。
-    ``explicit`` 为相对路径时按项目根解析。
-    """
-    if explicit:
-        p = Path(explicit)
-        if not p.is_absolute():
-            from utils.path_helper import get_project_root  # noqa: PLC0415
+LIST_SHOPS_JS = r"""
+async () => {
+  try {
+    const r = await fetch('/escort/mall/list', { credentials: 'include' });
+    const d = await r.json();
+    const lst = (d.result && d.result.mallDTOList) || [];
+    return { ok: true, shops: lst.map(m => ({ mallId: m.mallId, mallName: m.mallName })) };
+  } catch (e) {
+    return { ok: false, error: String(e).slice(0, 120) };
+  }
+}
+"""
 
-            p = get_project_root() / p
-        if p.is_file():
-            return p
-        logger.warning('指定的店铺商品导出文件不存在: %s', p)
-
-    d = Path(search_dir)
-    if not d.is_absolute():
-        from utils.path_helper import get_project_root  # noqa: PLC0415
-
-        d = get_project_root() / d
-    if not d.is_dir():
-        logger.warning('店铺商品导出目录不存在: %s', d)
-        return None
-
-    cands = [p for p in d.glob('*.xlsx') if not p.name.startswith('~$')]
-    if not cands:
-        logger.warning('店铺商品导出目录下无 xlsx: %s', d)
-        return None
-
-    # 只接受「商品级」表：必须含 商品ID/商品名称 列。
-    # 目录里可能同时存在「汇总统计表」（如 各店铺商品清单.xlsx 的「汇总」sheet），
-    # 单纯按修改时间取最新会误选到它 —— 实测踩过这个坑。
-    usable: list[tuple[float, Path]] = []
-    for p in cands:
-        try:
-            peek_columns(p)
-        except Exception as e:
-            logger.info('跳过非商品级导出 %s：%s', p.name, e)
-            continue
-        usable.append((p.stat().st_mtime, p))
-
-    if not usable:
-        logger.warning('目录下没有可用的商品级导出（需含 商品ID/商品名称 列）: %s', d)
-        return None
-
-    latest = max(usable, key=lambda x: x[0])[1]
-    logger.info('使用最新的店铺商品导出: %s', latest)
-    return latest
+ERP_PAGE_URL = 'https://mms.pinduoduo.com/erp/goods/platform-goods'
+ERP_GOODS_API = '/escort/origin_sku/mall_goods_list'
 
 
-def peek_columns(path: Path) -> list[str]:
-    """读取文件里所有「看起来像商品表」的 sheet 的列名，用于快速判断是否可用。
-
-    兼容两种格式：
-      - 单表：一行表头含 店铺名称/商品ID/商品名称
-      - 多 sheet 分店：每个分店 sheet 表头含 商品ID/商品名称（店铺名取 sheet 名）
-
-    ⚠️ 这里**不能用** ``read_only=True``：若 xlsx 缺少 ``<dimension>`` 记录，
-    openpyxl 只读模式会把 sheet 误报成 1 行 1 列（实测 ``店铺商品导出*.xlsx`` 就是这种），
-    导致明明有数据却被判为「空表」。普通模式虽慢一点但结果可靠。
-    """
-    import openpyxl  # noqa: PLC0415
-
-    wb = openpyxl.load_workbook(str(path), data_only=True)
+def list_shops(page) -> List[Dict[str, Any]]:
+    """取当前账号下所有店铺（mallId / mallName）。"""
     try:
-        found: list[str] = []
-        for ws in wb.worksheets:
-            header = next(ws.iter_rows(values_only=True), None)
-            if not header:
-                continue
-            cols = {_cell_text(h) for h in header if _cell_text(h)}
-            if COL_GOODS_ID in cols and COL_NAME in cols:
-                found.extend(sorted(cols))
-        if not found:
-            raise ValueError('无商品级 sheet（需含 商品ID/商品名称 列）')
-        return found
-    finally:
-        wb.close()
-
-
-def _read_sheet_rows(ws, shop_override: str = '') -> List[ShopGoods]:
-    """从一个 sheet 读商品行。
-
-    ``shop_override`` 非空时（多 sheet 分店格式），店铺名取 sheet 名，
-    因为这种格式的 sheet 内没有「店铺名称」列。
-    """
-    rows = ws.iter_rows(values_only=True)
-    try:
-        header = next(rows)
-    except StopIteration:
+        r = page.evaluate(LIST_SHOPS_JS)
+    except Exception as e:  # noqa: BLE001
+        logger.warning('获取店铺列表失败: %s', e)
         return []
-
-    idx: Dict[str, int] = {}
-    for i, h in enumerate(header):
-        name = _cell_text(h)
-        if name:
-            idx.setdefault(name, i)
-
-    required = [COL_GOODS_ID, COL_NAME] if shop_override else list(REQUIRED_COLS)
-    missing = [c for c in required if c not in idx]
-    if missing:
-        raise ValueError(f'表缺少必需列 {missing}；实际表头: {[_cell_text(h) for h in header]}')
-
-    out: List[ShopGoods] = []
-    for r_i, row in enumerate(rows, start=2):
-        if not row or not any(v not in (None, '') for v in row):
-            continue
-
-        def pick(col: str) -> str:
-            i = idx.get(col)
-            if i is None or i >= len(row):
-                return ''
-            return _cell_text(row[i])
-
-        shop = shop_override or pick(COL_SHOP)
-        goods_id = pick(COL_GOODS_ID)
-        name = pick(COL_NAME)
-        if not shop or not goods_id or not name:
-            logger.debug('跳过不完整行 row=%d shop=%r goods_id=%r name=%r', r_i, shop, goods_id, name)
-            continue
-
-        # 状态列名有多个别名（单表格式「销售状态」/ 分店格式「状态」），逐个尝试
-        status = ''
-        for alias in COL_STATUS_ALIASES:
-            v = pick(alias)
-            if v:
-                status = v
-                break
-
-        out.append(
-            ShopGoods(
-                shop=shop,
-                goods_id=goods_id,
-                name=name,
-                status=status,
-                code=pick(COL_CODE),
-                row_index=r_i,
-            )
-        )
-    return out
+    if not r.get('ok'):
+        logger.warning('获取店铺列表失败: %s', r.get('error'))
+        return []
+    shops = r.get('shops') or []
+    logger.info('账号下店铺 %d 个: %s', len(shops), [s.get('mallName') for s in shops])
+    return shops
 
 
-def load_snapshot(path: Optional[Path] = None) -> GoodsSnapshot:
-    """读取导出 xlsx 为 :class:`GoodsSnapshot`。
+def fetch_snapshot(
+    page,
+    *,
+    mall_ids: Optional[List[int]] = None,
+    page_size: int = 500,
+) -> GoodsSnapshot:
+    """通过 ERP 接口实时拉取店铺商品快照。
 
-    支持两种格式（自动识别）：
+    Args:
+        page: 已登录的 Playwright Page（需在 mms.pinduoduo.com 域下）
+        mall_ids: 限定店铺 ID；None/空 表示全部店铺
+        page_size: 每页条数（实测上限 500）
 
-    1. **单表**：首 sheet 含 ``店铺名称/商品ID/商品名称[/商品编码/销售状态]``
-       —— 拼多多后台「商品管理 → 导出」的原始格式。
-    2. **多 sheet 分店**：``汇总`` sheet 跳过，其余每个 sheet 是一个店铺，
-       表头为 ``状态/商品ID/商品名称[/商品编码/图片]``，**店铺名取 sheet 名**。
-       —— 这种格式还能带上「已下架」商品，价值更高。
-
-    表头按列名定位（允许列顺序变化），无可用 sheet 时抛 ``ValueError``。
+    Returns:
+        GoodsSnapshot。拉取失败时 items 为空，errors 记录原因。
     """
-    if path is None:
-        return GoodsSnapshot()
+    if page is None:
+        raise RuntimeError('fetch_snapshot 需要已登录的 Page')
 
+    # 确保在 ERP 域下（接口需要同源 cookie）
     try:
-        import openpyxl  # noqa: PLC0415
-    except ImportError as e:  # pragma: no cover
-        raise RuntimeError('需要 openpyxl 才能读取店铺商品导出：pip install openpyxl') from e
+        cur = page.url or ''
+    except Exception:
+        cur = ''
+    if 'mms.pinduoduo.com' not in cur:
+        page.goto(ERP_PAGE_URL, wait_until='domcontentloaded', timeout=120_000)
+        page.wait_for_timeout(6000)
 
-    wb = openpyxl.load_workbook(str(path), data_only=True)
+    result = page.evaluate(FETCH_ALL_JS, {
+        'apiPath': ERP_GOODS_API,
+        'mallIds': mall_ids or [],
+        'pageSize': page_size,
+    })
+
     items: List[ShopGoods] = []
-    errors: List[str] = []
-
-    for ws in wb.worksheets:
-        header = next(ws.iter_rows(values_only=True), None) or ()
-        cols = {_cell_text(h) for h in header if _cell_text(h)}
-
-        # 单表格式：首 sheet 自带「店铺名称」列
-        if COL_SHOP in cols and COL_GOODS_ID in cols and COL_NAME in cols:
-            try:
-                items.extend(_read_sheet_rows(ws))
-            except ValueError as e:
-                errors.append(f'{ws.title}: {e}')
+    for i, g in enumerate(result.get('items') or []):
+        goods_id = _text(g.get(F_GOODS_ID))
+        name = _text(g.get(F_NAME))
+        shop = _text(g.get(F_SHOP_NAME))
+        if not goods_id or not name or not shop:
             continue
+        items.append(ShopGoods(
+            shop=shop,
+            shop_id=_text(g.get(F_SHOP_ID)),
+            goods_id=goods_id,
+            name=name,
+            status=_text(g.get(F_STATUS)),
+            code=_text(g.get(F_CODE)),
+            row_index=i + 1,
+        ))
 
-        # 多 sheet 分店格式：有 商品ID/商品名称 但无「店铺名称」→ 用 sheet 名当店铺
-        if COL_GOODS_ID in cols and COL_NAME in cols:
-            # 「汇总」这类 sheet 没有商品ID列，不会走到这里；保险起见再挡一次
-            if ws.title.strip() in ('汇总', '汇总表', 'Summary'):
-                continue
-            try:
-                items.extend(_read_sheet_rows(ws, shop_override=ws.title.strip()))
-            except ValueError as e:
-                errors.append(f'{ws.title}: {e}')
-            continue
-
-        logger.debug('跳过非商品级 sheet: %s（表头=%s）', ws.title, list(cols))
-
-    if not items and errors:
-        raise ValueError('无法读取任何商品级 sheet：' + '；'.join(errors))
-
-    # 去重：同一「店铺 + 商品ID」只保留首条（多 sheet 格式可能重复）
+    # 同一「店铺 + 商品ID」只留一条
     dedup: Dict[str, ShopGoods] = {}
     for it in items:
         dedup.setdefault(it.key(), it)
     items = list(dedup.values())
 
-    snap = GoodsSnapshot(items=items, source_path=path, loaded_at=datetime.now())
+    snap = GoodsSnapshot(items=items, source='erp_api', loaded_at=datetime.now())
     on_sale = sum(1 for it in items if it.is_on_sale)
     logger.info(
-        '店铺商品快照: %d 条 / %d 个店铺（在售 %d，已下架 %d）← %s',
-        len(snap),
-        len(snap.shops),
-        on_sale,
-        len(snap) - on_sale,
-        path.name,
+        '店铺商品快照(接口): %d 条 / %d 个店铺（在架 %d，不在架 %d）pages=%s errors=%s',
+        len(snap), len(snap.shops), on_sale, len(snap) - on_sale,
+        result.get('pages'), result.get('errors') or '-',
     )
+    if result.get('errors'):
+        logger.warning('接口拉取存在错误: %s', result['errors'])
     return snap
 
 
-def index_by_shop_and_name(snapshot: GoodsSnapshot) -> Dict[str, List[ShopGoods]]:
-    """按「店铺\x00商品名（原样）」建索引，用于快速定位同店同名商品。"""
-    out: Dict[str, List[ShopGoods]] = {}
-    for it in snapshot.items:
-        out.setdefault(f'{it.shop}\x00{it.name}', []).append(it)
-    return out
+def fetch_snapshot_via_pool(pool, *, mall_ids: Optional[List[int]] = None,
+                            timeout: float = 180.0) -> GoodsSnapshot:
+    """通过浏览器池执行 :func:`fetch_snapshot`（供 Flask 路由使用）。"""
+    def _run(page):
+        return fetch_snapshot(page, mall_ids=mall_ids)
 
-
-def extract_shop_id_from_filename(name: str) -> Optional[str]:
-    """从导出文件名里取店铺 ID（12–13 位数字），用于日志/审计对齐。"""
-    m = re.search(r'(\d{12,13})', name or '')
-    return m.group(1) if m else None
+    return pool.execute(_run, timeout=timeout)
 
 
 __all__ = [
-    'COL_CODE',
-    'COL_GOODS_ID',
-    'COL_NAME',
-    'COL_SHOP',
-    'COL_STATUS',
-    'GoodsSnapshot',
-    'ON_SALE_KEYWORDS',
-    'OFF_SALE_KEYWORDS',
-    'SOLD_OUT_KEYWORDS',
-    'REQUIRED_COLS',
-    'ShopGoods',
-    'extract_shop_id_from_filename',
-    'index_by_shop_and_name',
-    'load_snapshot',
-    'peek_columns',
-    'resolve_export_path',
+    'F_SHOP_ID', 'F_SHOP_NAME', 'F_GOODS_ID', 'F_NAME', 'F_CODE', 'F_STATUS',
+    'ON_SHELF_STATUSES', 'STATUS_LABELS', 'STATUS_ON_SALE', 'STATUS_SOLD_OUT',
+    'GoodsSnapshot', 'ShopGoods',
+    'ERP_GOODS_API', 'ERP_PAGE_URL',
+    'fetch_snapshot', 'fetch_snapshot_via_pool', 'list_shops',
 ]

@@ -15,6 +15,7 @@ from utils.logger import get_logger
 from utils.path_helper import get_safe_data_path
 from notify import login_alert as _notify_login_alert
 from .feishutable import sync_orders_to_feishu
+from . import login_audit as _login_audit
 
 logger = get_logger('PinduoduoClient')
 
@@ -748,6 +749,198 @@ class PinduoduoClient:
         logger.info("已从拼多多桌面端注入 %d 条 cookie 到 Playwright context", n)
         return n
 
+    def _account_credentials(self) -> tuple:
+        username = (getattr(Config, 'PINDUODUO_USERNAME', '') or '').strip()
+        password = (getattr(Config, 'PINDUODUO_PASSWORD', '') or '').strip()
+        return username, password
+
+    def _account_login_tab(self, page, timeout_ms: int = 15000):
+        """登录页是前端渲染的，URL 到了不等于「账号登录」已经出现。"""
+        selectors = (
+            '[data-tracking-click-viewid="password_log"]',
+            'text=账号登录',
+        )
+        timeout_ms = getattr(self, '_account_tab_timeout_ms', timeout_ms)
+        deadline = time.monotonic() + max(0, timeout_ms) / 1000
+        while True:
+            targets = [page]
+            for frame in getattr(page, 'frames', None) or []:
+                if frame is not page:
+                    targets.append(frame)
+            for target in targets:
+                for sel in selectors:
+                    try:
+                        loc = target.locator(sel)
+                        if loc.count() > 0:
+                            return loc.first
+                    except Exception:
+                        continue
+            if time.monotonic() >= deadline:
+                return None
+            try:
+                page.wait_for_timeout(400)
+            except Exception:
+                return None
+
+    def _login_form_missing_hint(self, page) -> str:
+        text = ''
+        try:
+            text = page.evaluate(
+                "() => (document.body && document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 180)"
+            ) or ''
+        except Exception:
+            text = ''
+        logger.warning(
+            "登录页未找到「账号登录」 url=%s text=%s",
+            getattr(page, 'url', ''),
+            text,
+        )
+        for hint in ('验证码', '滑块', '安全验证', '请完成验证'):
+            if hint in text:
+                return f'登录页未出现账号登录，页面提示含「{hint}」。请在弹出的浏览器窗口处理后再试'
+        return '登录页未找到「账号登录」。请再点一次重新登录'
+
+    def login_with_account(self) -> Dict[str, Any]:
+        """
+        在商家后台登录页切换到「账号登录」并提交 .env 中的账号密码。
+
+        Returns:
+            ok: 已离开登录页
+            skipped: 未配置账号或密码，调用方应回退扫码
+            throttled: 被登录节流拦截（今日次数超限 / 间隔不足），调用方应回退扫码
+            error: 已尝试但未登录成功（不含密码）
+        """
+        if not self.page:
+            return {'ok': False, 'skipped': False, 'error': 'Page对象未设置'}
+
+        username, password = self._account_credentials()
+        if not username or not password:
+            return {
+                'ok': False,
+                'skipped': True,
+                'error': '未配置 PINDUODUO_USERNAME / PINDUODUO_PASSWORD',
+            }
+
+        page = self.page
+
+        # —— 登录节流：拼多多会把短时间内多次密码登录判为异常登录并风控 ——
+        gate = _login_audit.check_login_allowed()
+        if not gate['allowed']:
+            _login_audit.write_event(
+                'password_login_blocked',
+                outcome='blocked',
+                reason=gate['reason'],
+                account=username,
+                page_url=page.url or '',
+                extra={'used_today': gate['used_today'], 'limit': gate['limit'],
+                       'retry_after_seconds': gate['retry_after_seconds']},
+            )
+            return {
+                'ok': False,
+                'skipped': False,
+                'throttled': True,
+                'error': gate['reason'],
+            }
+
+        logger.info("切换到账号登录，账号=%s（今日第 %d 次）", username, gate['used_today'] + 1)
+        try:
+            tab = self._account_login_tab(page)
+            if tab is None:
+                reason = self._login_form_missing_hint(page)
+                _login_audit.write_event(
+                    'password_login_failed', outcome='failed', reason=reason,
+                    account=username, page_url=page.url or '',
+                )
+                return {'ok': False, 'skipped': False, 'error': reason}
+            tab.click()
+            page.wait_for_selector('#passwordId', state='visible', timeout=8000)
+            page.locator('#usernameId').fill(username)
+            page.locator('#passwordId').fill(password)
+            submit = page.locator('[data-tracking-click-viewid="account_login_confirmation"]')
+            if submit.count() == 0:
+                submit = page.get_by_role('button', name='登录')
+            if submit.count() == 0:
+                reason = '登录页未找到登录按钮'
+                _login_audit.write_event(
+                    'password_login_failed', outcome='failed', reason=reason,
+                    account=username, page_url=page.url or '',
+                )
+                return {'ok': False, 'skipped': False, 'error': reason}
+            # 真正提交密码前落一条 attempt（节流计数以此为准）
+            _login_audit.write_event(
+                'password_login_attempt', outcome='submitted', reason='提交账号密码',
+                account=username, page_url=page.url or '',
+            )
+            submit.first.click()
+        except Exception as e:
+            logger.warning("提交账号登录失败: %s", e)
+            _login_audit.write_event(
+                'password_login_failed', outcome='failed', reason=f'提交账号登录失败: {e}',
+                account=username, page_url=page.url or '',
+            )
+            return {'ok': False, 'skipped': False, 'error': f'提交账号登录失败: {e}'}
+
+        blocked_hints = (
+            '账号或密码',
+            '密码错误',
+            '账号不存在',
+            '验证码',
+            '滑块',
+            '安全验证',
+            '请完成验证',
+            '风险',
+        )
+        for _ in range(20):
+            page.wait_for_timeout(1000)
+            current = page.url or ''
+            if not _pdd_url_path_is_login(current):
+                logger.info("账号登录成功，当前 URL=%s", current)
+                _login_audit.write_event(
+                    'password_login_success', outcome='ok', reason='已离开登录页',
+                    account=username, page_url=current,
+                )
+                return {'ok': True, 'skipped': False}
+            compact = self._login_page_text_compact()
+            for hint in blocked_hints:
+                if hint in compact:
+                    logger.warning("账号登录被页面拦住: %s", hint)
+                    reason = f'账号登录未完成，页面提示含「{hint}」。请在弹出的浏览器窗口处理后再试'
+                    _login_audit.write_event(
+                        'password_login_failed', outcome='failed', reason=reason,
+                        account=username, page_url=current, extra={'hint': hint},
+                    )
+                    return {
+                        'ok': False,
+                        'skipped': False,
+                        'error': reason,
+                    }
+        reason = '账号已提交，仍停在登录页。请查看弹出的浏览器窗口'
+        _login_audit.write_event(
+            'password_login_failed', outcome='failed', reason=reason,
+            account=username, page_url=page.url or '',
+        )
+        return {
+            'ok': False,
+            'skipped': False,
+            'error': reason,
+        }
+
+    def _finish_account_login(self, acct: Dict[str, Any]):
+        """把 login_with_account 的结果转成登录接口的返回值。未配置时返回 None，交给扫码。"""
+        if acct.get('skipped'):
+            return None
+        if acct.get('ok'):
+            self._save_execution_status(success=True, message="账号登录成功")
+            return "ALREADY_LOGGED_IN"
+        # 被节流：不提交密码，直接回退扫码（返回 None 让调用方截二维码）
+        if acct.get('throttled'):
+            logger.warning("账号登录已被节流，回退扫码: %s", acct.get('error'))
+            self._save_execution_status(
+                success=False, message=f"账号登录已节流：{acct.get('error')}"
+            )
+            return None
+        return {'account_login_error': acct.get('error') or '账号登录失败'}
+
     def show_login_qrcode(
         self,
         skip_initial_navigation: bool = False,
@@ -773,8 +966,11 @@ class PinduoduoClient:
         
         try:
             if refresh_qrcode:
-                logger.info("刷新二维码快速模式：reload 当前页后截图")
+                logger.info("刷新登录页后优先账号登录")
                 self._refresh_login_page_for_qrcode()
+                account_result = self._finish_account_login(self.login_with_account())
+                if account_result is not None:
+                    return account_result
                 return self._screenshot_login_qrcode(fast=True)
 
             # 非强制重登时，优先复用拼多多桌面客户端的登录态 cookie，能跳过扫码
@@ -812,7 +1008,11 @@ class PinduoduoClient:
                 logger.info("跳转后 URL: %s", current_url)
 
             if _pdd_url_path_is_login(current_url):
-                logger.info("检测到登录页，截取二维码")
+                logger.info("检测到登录页，优先账号登录")
+                account_result = self._finish_account_login(self.login_with_account())
+                if account_result is not None:
+                    return account_result
+                logger.info("未配置账号密码，截取二维码")
                 return self._screenshot_login_qrcode()
 
             if force_relogin:
