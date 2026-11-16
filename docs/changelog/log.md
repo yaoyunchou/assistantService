@@ -1,5 +1,44 @@
 # 变更日志
 
+## 2026-11-16（续）- 建立主分支基线并约定分支工作流
+
+- **背景**：用户要求「后面尽量维护一个主分支 + 各个迭代分支，不然总是容易弄混淆」。
+
+- **排查结果**：
+  - 仓库**有** `main`（远程默认分支 `origin/HEAD -> origin/main`），但内容停留在 **2026-06-03**，
+    落后 `feature/mac` **24 个提交**，等于形同虚设；
+  - 关键判断：`git log feature/mac..main` **为空**，说明 `main` 是 `feature/mac` 的**纯祖先**，
+    零冲突、可安全快进，不会丢失任何提交；
+  - `feature/ai`（2026-09-06）落后 11 个提交、无独有内容；
+  - `feature/20260525` 是纯本地分支，比 `main` 还旧 2 个提交，且从未推送。
+
+- **处理**：
+  1. `git checkout main` → `git merge --ff-only feature/mac`，main 快进到最新（24 个提交）；
+  2. 删除无价值的本地分支 `feature/20260525`（was cafd585）；
+  3. 新增 [`docs/guides/GIT工作流.md`](guides/GIT工作流.md)，约定：
+     - `main` 为唯一真源，只接收合并，不直接在上面开发；
+     - `feature/<主题>` 按需求命名（而非按日期或平台——`feature/mac` 就是反例）；
+     - 提交信息格式 `<类型>(<范围>): <描述>`，一个提交只做一件事；
+     - **禁止提交清单**及其判断标准：「这个文件会不会因为程序跑了一次而改变？会 → 它是数据」；
+     - 数据文件与种子的区分（以 `goods_mapping.json` 为例说明这个坑）；
+     - 常用排查命令（`git check-ignore -v`、`git log main..HEAD` 等）；
+     - `tmp/` 历史包袱的现状与清理代价说明。
+  4. 在 `docs/README.md` 与根 `README.md` 加入该文档的索引条目；
+  5. 将 main 的成果同步回 `feature/mac`（`--ff-only`），避免两条线再次分叉。
+
+- **验证**：
+  - `git diff main feature/mac --stat` → **无输出**（两分支内容完全一致）；
+  - `git status -sb` → 工作区干净；
+  - 最终 `git branch -vv`：
+    ```
+    feature/ai   f28cc4d [origin/feature/ai]
+  * feature/mac  67e2241 [origin/feature/mac: ahead 1]
+    main         67e2241 [origin/main: ahead 25]
+    ```
+
+- **待办**：`main` 领先远程 **25 个提交**、`feature/mac` 领先 **1 个**，均未推送。
+  推送后建议：以 `main` 为日常开发基线，`feature/mac` 完成使命后删除。
+
 ## 2026-11-16（续）- Git 仓库整理：分批提交 + 数据文件停止跟踪
 
 - **背景**：用户要求「把 git 处理好，需要提交的提交，处理的处理」。
