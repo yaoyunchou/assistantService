@@ -1,5 +1,325 @@
 # 变更日志
 
+## 2026-11-16（续）- 停止跟踪 `tmp/` 临时调试产物
+
+- **现象**：用户发现 `tmp/goods_sync/images2/carousel/947323587862_0_53e022a01b0d.jpeg`
+  这类电商商品图出现在项目目录里，质疑「这些数据怎么也到代码里面了」。
+
+- **排查结论**：
+  - 该图所在的 `tmp/goods_sync/` **尚未被 git 跟踪**（0 个已提交文件），只是没被忽略，
+    所以一直污染 `git status`；
+  - 但 `tmp/` 下**另有 1702 个文件确实已被 git 跟踪**，全部由提交 `d7e0480`（"feat:优化2"）引入。
+  - 构成（按目录）：`tmp/pdd_probe` 718、`tmp/study` 351、`tmp/rea` 297、`tmp/verify` 256、
+    `tmp/sync` 33、`tmp/goods` 27、`tmp/probe` 20；
+  - 构成（按类型）：无扩展名 Chromium profile 文件 1079、崩溃转储 `.dmp` **159**、
+    `.old` 123、`.png` 67、一次性探测脚本 `.py` 57、`.tmp` 36、抓包 `.json` 34 等；
+  - 57 个 `.py` 逐一确认均为 `probe_` / `diag_` / `test_` / `study_` 之类的一次性调试脚本，
+    **无生产代码**。
+
+- **重要前提**：`d7e0480` **尚未推送到 origin**（当时分支 `ahead 2`），
+  因此这次只需在本地停止跟踪即可，无需重写历史。
+
+- **处理**（只做「排除提交」，不动历史、不删磁盘文件）：
+
+| 操作 | 说明 |
+|---|---|
+| `git rm -r --cached tmp` | 1702 个文件移出 git 索引，**磁盘文件完整保留** |
+| `.gitignore` 新增 `tmp/` 与 `/tmp` | 之后不会再被 `git add` 带进来 |
+| 提交 `580d605` | `chore: 停止跟踪 tmp/ 临时调试产物，并加入 .gitignore` |
+
+- **验证**：
+  - `git check-ignore -v tmp/goods_sync/images2/carousel/…jpeg`
+    → `.gitignore:79:/tmp` 命中，图片已被忽略；
+  - `git diff --cached --name-only` 过滤 `tmp/*` 后**为空**，确认没有误伤生产代码；
+  - 未跟踪文件仅剩 8 个，均为正当的新增源码/测试
+    （`test_config_persistence.py`、`test_launch_mode.py`、`login_audit.py` 等）；
+  - 磁盘上的图片与脚本均仍在，未丢失任何数据。
+
+- **后续建议（未执行，交由用户决定）**：
+  由于 `d7e0480` 仍在本地历史中（包含 1702 个垃圾文件），
+  若希望仓库体积也一并瘦身，需在推送前重写该提交
+  （如 `git reset --soft` 后重新提交，或用 `git filter-repo` 过滤 `tmp/`）。
+  一旦已推送到远程，则必须用 `git filter-repo` 配合强推并通知协作者，成本较高。
+
+## 2026-11-16（续）- 修复「后台驻留后原生窗口消失，托盘只能在浏览器打开」
+
+- **现象**：上一轮改完后，用户选择后台驻留，双击 exe 确实不弹窗了，
+  但**点托盘「打开界面」只会在系统浏览器打开 `127.0.0.1:8887`，原生窗口再也不出现**。
+  日志铁证：
+  ```
+  [Main] 窗口不存在，无法从托盘创建新窗口（webview.start() 必须在主线程）
+  [Main] 无法显示原生窗口，使用浏览器打开: http://127.0.0.1:8887
+  ```
+
+- **根因（上一轮我引入的设计错误）**：把「后台驻留」实现成了
+  **`AUTO_OPEN_BROWSER=false` 时直接跳过 `create_native_window()`**。
+  但 pywebview 的硬约束是：
+
+  > `webview.start()` 只能在主线程调用，窗口对象必须在调用它之前创建好。
+
+  窗口没在主线程创建 → 托盘线程（pystray 自己的线程）**永远补不回来**
+  → `_window_created` 恒为 False → `show_native_window()` 只能 fallback 到浏览器。
+
+  **正确语义：隐藏 ≠ 不创建。** 后台驻留应当 **照常创建窗口，只把 `hidden` 设为 True**。
+
+  另外 `create_native_window_in_thread()` 这个函数名有严重误导性——
+  它从来就没能创建过窗口，实际一直是「回退浏览器」。
+
+- **改造**：
+
+| 文件 | 改动 |
+|---|---|
+| `src/main.py` | **新增纯函数 `resolve_launch_mode()`** 统管启动界面策略，显式保证「`use_native_window=True` ⇒ 一定创建窗口」，与 `start_minimized` 解耦；`main()` 改用它分支，去掉「AUTO_OPEN_BROWSER=false 就不建窗口」的错误路径 |
+| `src/main.py` | `create_native_window()` 日志标注 `hidden` 状态；创建成功明确记录「对象已持有，托盘可随时 show」 |
+| `src/main.py` | 新增 `open_in_browser_fallback(reason)`；`create_native_window_in_thread()` 标记废弃并转调它（仅保留向后兼容） |
+| `src/main.py` | `show_native_window()` 增加 `[ShowWindow]` 逐步日志（show/restore 哪个成功），失败时带异常类型；原来重复尝试两遍的冗余分支已合并 |
+| `src/main.py` | `on_tray_open()` 增加 `[TrayOpen]` 日志：记录 `use_native_window` / `_window_created` / 窗口对象是否存在，以及最终走了原生还是浏览器 |
+| `src/api/routes/health.py` | `/health` 新增 `use_native_window` / `start_minimized` / `native_window_created` / `native_window_visible`，可一眼判定窗口是否真的建了 |
+| `src/utils/single_instance.py` | 诊断输出从 `print` 改为 `get_logger('SingleInstance')`——exe 是 `console=False`，print 会被丢弃 |
+| `tests/unit/test_launch_mode.py` | **新增** 10 个用例，锁住「原生窗口模式下必须创建窗口」这一不变量（含 `start_minimized` + 无托盘等穷举） |
+
+- **关键诊断（排除了错误猜测）**：
+  写 `tmp/show_hidden_test.py` 实测「非主线程（模拟 pystray）能否唤起 hidden 窗口」：
+  ```
+  [test] window shown event fired
+  [test] RESULTS: {'show_ok': True, 'elapsed': 0.04}
+  [test] VERDICT: 托盘线程可以唤起隐藏窗口
+  ```
+  证明 `show()` 跨线程本身没问题 —— 问题纯粹是「窗口压根没被创建」。
+
+- **验证**：
+  - `pytest tests/unit/test_launch_mode.py tests/unit/test_config_persistence.py` → **15 passed**；
+  - 重新打包后启动，日志为
+    `启动模式: 后台驻留（窗口已隐藏...）` → `正在创建原生窗口 ...（hidden=True）`
+    → `原生窗口已创建（对象已持有，托盘可随时 show）`，**无任何 fallback**；
+  - `GET /health` → `native_window_created: true, native_window_visible: true`；
+  - **用户实点托盘确认：原生窗口正常弹出（不再是浏览器）**。
+
+- **教训（写进规则）**：
+  「不显示窗口」和「不创建窗口」是两件完全不同的事。
+  涉及「必须由主线程创建的 GUI 对象」时，隐藏只能改可见性，绝不能被当成「跳过创建」的借口。
+
+## 2026-11-16 - 修复「后台运行」偏好重启失效 / 每次启动都弹窗
+
+- **现象**（用户在 `dist/如意助手/logs/app_2026-11-16.log` 中观察到）：
+  1. 每次双击 `如意助手.exe` 都会拉起界面窗口（不是浏览器，是 pywebview 原生窗口）；
+  2. 侧边栏选了「后台运行」，重启 exe 后又变回「显示窗口」；
+  3. 设置页改了配置点保存，重启后没有任何变化。
+
+- **日志证据**（今日 3 次启动，09:40 / 10:54 / 11:19）：
+  ```
+  [Main] Flask服务已就绪，现在可以安全打开界面
+  [Main] 正在创建原生窗口: http://127.0.0.1:8887
+  ```
+  每次启动都无条件走 `create_native_window()`。而配置文件写入记录只有两条，
+  都是被**写回 `headless = false`**：
+  | 时间 | 事件 |
+  |---|---|
+  | 11:22:19 | `POST /api/settings/headless` → `headless = true` |
+  | 11:24:10 | `POST /api/settings/headless` → 又变回 `headless = false` |
+
+- **三个根因**（都不是单点配置问题，是「语义混淆 + 被自动覆盖 + 保存是假的」）：
+
+  1. **「后台运行」开关的语义被错用**：侧边栏那个开关只写 `headless`，
+     控制的是 **Playwright 自动化浏览器**（淘宝/拼多多/闲鱼那个 Chromium）是否弹窗；
+     而**程序界面窗口弹不弹**由 `main.py` 的 `Config.AUTO_OPEN_BROWSER` 决定，
+     它在 `config.py` 硬编码 `True`，且 `_load_config_from_file()` **根本不读这个 key**。
+     → 用户在 UI 上做的选择，启动逻辑压根不认。
+  2. **偏好会被代码/前端自动改回去**：
+     - `spider/query_manager.py` `ensure_visible()` 无条件 `save_config({'headless': False})`
+       —— 点一次「拼多多重新登录」、开一次淘宝/闲鱼页面就覆盖；
+     - `tools/taobao.html`、`tools/goofish.html`、`goofish_items.html` 页面加载时
+       探到 `headless=true` 就自动 `ensureVisibleMode()` → POST `{headless: false}` 并落盘；
+     - 11:24:10 那次写回就是被这条前端自动切换打回来的。
+  3. **设置页「保存配置」是假的**：`settings.html` 的 `saveSettings()` 收集了
+     `appConfig`（含 headless / use_native_window）却**从未 POST `/api/settings/app`**，
+     只提交了模块配置。所以设置页改完点保存，应用配置一个都没存。
+
+- **改造**：
+
+| 文件 | 改动 |
+|---|---|
+| `src/config.py` | 新增 `START_MINIMIZED`（启动驻留托盘）；`AUTO_OPEN_BROWSER` 语义明确为「启动是否显示界面」；`_load_config_from_file()` 补读 `start_minimized` / `auto_open_browser` |
+| `src/utils/config_manager.py` | `get_config()` 暴露新键；`_apply_single_config()` 支持新键；`apply_config()` 区分「可热重载」与「仅启动生效」——`port/host/use_native_window/auto_open_browser/start_minimized/tray_enabled` 归为需重启 |
+| `src/main.py` | `create_native_window()` 传 `hidden=START_MINIMIZED`（窗口创建即隐藏，只留托盘）；启动分支区分「后台驻留」并打日志；`START_MINIMIZED` 但 `TRAY_ENABLED=false` 时自动忽略（否则没有入口打开界面）；浏览器模式在 `start_minimized` 下跳过自动开浏览器 |
+| `src/spider/query_manager.py` | `ensure_visible()` 增加 `persist` 参数，**默认 False**：临时弹窗只改 `pool.headless`，不再写盘、也不再改 `Config.HEADLESS` |
+| `src/api/routes/settings_routes.py` | `/api/settings/headless` 支持 `persist`（默认 true）；`persist=false` 时只改运行态；响应增加 `persisted` / `pool_headless`；`/api/settings/app` 提示文案改为按新分类 |
+| `src/web/templates/settings.html` | **补上缺失的 `POST /api/settings/app`**；新增「启动后驻留托盘」勾选框，并联动 `auto_open_browser` |
+| `src/web/templates/base.html` | 侧边栏开关文案改为「自动化浏览器：后台 / 弹窗」，title 说明它不管本程序窗口 |
+| `tools/taobao.html`、`tools/goofish.html`、`goofish_items.html` | `ensureVisibleMode()` 一律带 `persist: false` |
+| `app_config.production.toml` | 模板补 `start_minimized` / `auto_open_browser` 字段 |
+| `tests/unit/test_config_persistence.py` | **新增** 5 个回归用例 |
+
+- **验证**（重新打包后实跑 `dist/如意助手/如意助手.exe`）：
+  - 启动日志出现 `[Main] 启动模式: 后台驻留（不弹界面，双击托盘图标打开）`，
+    且**不再出现** `正在创建原生窗口`；桌面上没有窗口弹出；
+  - 强制结束进程再启动，第二次（11:38:04）日志同样是「后台驻留」→ **偏好跨重启保留**；
+  - `POST /api/settings/headless {"headless": false, "persist": false}` →
+    返回 `pool_headless: false` 但 `headless: true`（持久偏好未被污染），
+    再 `GET` 仍是 `True`；
+  - `pytest tests/unit/test_config_persistence.py` → **5 passed**；
+  - `POST /api/settings/app` 实测写盘并回读一致，提示「重启应用后生效」。
+
+- **行为变化（注意）**：
+  - 「后台运行」开关不再影响程序界面，只影响自动化 Chromium 弹不弹窗；
+  - 想让程序双击就静默驻留托盘，用设置页的**「启动后驻留托盘」**（或 `app_config.toml` 的 `start_minimized = true`）；
+  - 淘宝/闲鱼页面仍会自动弹出 Chromium（扫码登录必需），但**不会再改掉你的后台偏好**。
+
+- **操作事故记录**：重新打包时 `main.spec` 会**清空整个 `dist` 目录**（含 `logs/` 历史日志、
+  `module_config.toml`、`data/`、`scheduler/`）。本次执行前未备份，导致 `dist/如意助手/logs`
+  下 10-31 ~ 11-16 的历史日志丢失（`browser_data` 在 `%LOCALAPPDATA%` 未受影响，登录态仍在）。
+  已从仓库恢复 `module_config.toml` 与 `scheduler/tasks.toml`。
+  → **今后重新打包前必须先备份 `dist/如意助手/logs`、`data`、`module_config.toml`、`scheduler`。**
+
+## 2026-11-08 - 闲鱼待发布队列改用飞书多维表格，彻底移除 Excel 依赖
+
+
+- **现象**：打开 `/tools/goofish` 一直报
+  `读取待发布列表失败: 未找到汇总 Excel: C:\Users\yao\Desktop\work\电商数据\闲鱼\闲鱼商品汇总.xlsx。请先在数据目录创建汇总表`
+- **根因**：不是文件缺失，是**数据源架构没换**。`spider/goofish/data/loader.py` 的
+  `_iter_summary_rows()` → `_resolve_summary_excel()` 无条件读本地 xlsx，找不到就抛
+  `FileNotFoundError`，`goofish_routes.py` 再把它包装成那句提示。
+  另外 `_resolve_summary_excel()` 的降级逻辑（取目录里任一 xlsx）掩盖了问题，
+  让人误以为「放个表就行」。用户前一周已明确要求「不要依赖 xlsx」（拼多多 goods-sync 同款问题），
+  闲鱼这块漏改了。
+- **改造**（数据源：飞书 Base `MBcjbD0BhanE0EsQekzcGrjSnqb` 的「闲鱼商品收藏」表 `tblvYu6ajF6zwyED`）：
+
+| 文件 | 改动 |
+|---|---|
+| `src/spider/goofish/data/models.py` | **新增**。`ProductRecord` 从 loader 抽出，增加 `record_id`（飞书主键） |
+| `src/spider/goofish/data/feishu_queue.py` | **新增**。读队列 + 筛选 `上架状态=待上架` + 飞书附件下载到本地缓存 |
+| `src/spider/goofish/data/feishu_backfill.py` | **新增**。发布结果回写（状态/链接/时间/商品ID），`record_id` 精确命中 |
+| `src/spider/goofish/data/loader.py` | **删除**（openpyxl 读 xlsx） |
+| `src/spider/goofish/data/backfill.py` | **删除**（openpyxl 写 xlsx） |
+| `src/spider/goofish/config.py` | 删掉 `GOOFISH_DATA_DIR` / `SUMMARY_EXCEL_NAME` / `PRODUCT_EXCEL_NAME`；新增 `GOOFISH_QUEUE_APP_TOKEN`、`GOOFISH_QUEUE_TABLE_ID`、`GOOFISH_IMAGE_CACHE_DIR` |
+| `src/spider/goofish/client.py` | `list_pending()` 改返回飞书队列摘要（不下载图）；新增 `list_pending_products()` |
+| `src/api/routes/goofish_routes.py` | `/pending` 去掉 `FileNotFoundError` 分支，改读飞书（支持 `?status=all`）；`/mark-uploaded` 支持 `record_id`；**新增** `/queue/fields` 自动补建字段 |
+| `src/tools/feishu/feishu_table_client.py` | **新增** `create_field()`（幂等，同名字段跳过） |
+| `src/web/routes.py`、`src/web.py` | 去掉闲鱼 Excel 目录/汇总表注入 |
+| `src/web/templates/tools/goofish.html` | 提示改为「飞书多维表格队列」 |
+| `.env.example`、`README.md`、`docs/modules/goofish/*.md` | 同步文档 |
+
+- **飞书表结构**：原表 17 字段已够读（商品标题/价格/包邮/成色/类目/商品描述/商品链接/图片/上架状态），
+  回写用的「上架链接 / 上架时间 / 闲鱼商品ID」由 `/api/goofish/queue/fields` 自动补建（已建好，现 20 字段）
+- **图片**：飞书附件 → `cache/goofish_images/{record_id}/`，已存在则复用，不重复下载；
+  一次发布只鉴权一次（client 复用），已全命中缓存时跳过鉴权
+- **验证**：
+  - `GET /api/goofish/pending` → `200`，`{"ok":true,"count":1,...}`，返回真实记录（匠品眉笔，9 张图）
+  - `POST /api/goofish/queue/fields` → 4 个字段全部 `true`
+  - `GET /tools/goofish` → 200，页面显示「闲鱼商品收藏」，不再出现 `闲鱼商品汇总`
+  - `load_pending_products()` 实跑：9 张图全部下载成功（143KB/92KB/162KB…）
+  - `pytest tests/unit/goofish` → **55 passed**（新增 47 个：字段解析/状态筛选/回写/字段补建）
+- **行为变化**：队列不再有「本地目录」概念；飞书表就是唯一数据源，
+  采集端写入、发布端读取、结果写回同一行
+
+## 2026-11-03 - 修复账号密码登录被风控：加节流 + 审计日志
+
+- **需求**：登录次数远超"每天一次"，被拼多多风控，需要先处理并留下可查日志
+- **根因**：`PinduoduoClient.login_with_account()` 只要是登录页就**无条件提交密码**，没有任何频率控制
+  - 触发路径有 3 条：`routes/pinduoduo_routes.py` 前端「重新登录/刷新二维码」、`login_intercept.py:32` 任何 MMS 页被重定向到登录、以及所有采集脚本新建浏览器上下文
+  - 11-01 那轮批量脚本（几十个 `publish_*` / `probe_*` / `diag_*`）每次新上下文都可能命中登录页 → **单日触发 20+ 次密码登录** → 触发拼多多异常登录风控
+  - `logs/` 目录只有到 11-01 的日志，11-02/11-03 完全缺失，**无法事后统计确切次数**
+- **改造**：
+
+| 文件 | 改动 |
+|---|---|
+| `src/spider/pinduoduo/login_audit.py` | **新增**。审计日志（JSONL append-only）+ 节流判定 + 按天汇总 |
+| `src/config.py` | 新增 `PDD_ACCOUNT_LOGIN_MAX_PER_DAY`（默认 1）、`PDD_ACCOUNT_LOGIN_MIN_GAP_SECONDS`（默认 21600=6h）、`PDD_LOGIN_AUDIT_PATH` |
+| `src/spider/pinduoduo/client.py` | `login_with_account()` 提交前先过 `check_login_allowed()`；被拦则返回 `throttled=True` 并**回退扫码**；submit 前写 `password_login_attempt`，成功/失败各写事件 |
+| `src/api/routes/pinduoduo_routes.py` | 新增 `GET /api/pinduoduo/login_audit?days=7&limit=50`，返回每日统计 + 今日节流状态 + 原始事件 |
+| `scripts/pdd_login_audit.py` | **新增** CLI：`python scripts/pdd_login_audit.py [--days N] [--events N] [--reset]` |
+| `tests/unit/pinduoduo/test_account_login.py` | 加 autouse fixture 隔离审计文件；新增 3 个用例（每日上限、最小间隔、审计落盘且不写密码） |
+
+- **行为变化**：
+  - 同一自然日**最多密码登录 1 次**，超限直接跳过并回退扫码，不再提交密码
+  - 两次密码登录间隔不足 6 小时同样跳过
+  - 想临时放宽：`.env` 设 `PDD_ACCOUNT_LOGIN_MAX_PER_DAY=0`（0=不限）
+- **日志位置**：`%LOCALAPPDATA%\如意助手\pdd_login_audit.jsonl`
+  - 事件类型：`password_login_attempt`（真正提交前，**计数以此为准**）/ `password_login_success` / `password_login_failed` / `password_login_blocked`
+  - **密码绝不落盘**，只记账号、页面 URL、原因、PID
+- **验证**：`tests/unit/pinduoduo` 全通过（1 个 `test_inventory_goods_sync` 失败是 `.env` 里 `PINDUODUO_GOODS_SYNC_APPLY=True` 导致，与本次改动无关）
+
+## 2026-11-01 - 排查「大鱼食品类商品没同步到乐品小卖铺」
+
+- **需求**：很多大鱼系店铺的食品类商品没同步到乐品小卖铺，查原因并同步
+- **结论（根因）**：**目标店铺「乐品小卖铺」没有签署《食品行业类目商家承诺函》**
+  - 铺货接口 `POST /escort/origin_sku/platform_goods_copy` 对食品类目商品会做资质前置校验
+  - 报错原文：`所选商品对应类目需要签署《食品行业类目商家承诺函》，请复制以下链接前往浏览器中打开完成签署，地址：https://mms.pinduoduo.com/goods-tool/sign-protocol?type=food_safety`
+  - 对照组：同一食品商品铺到 4 个店，**全部因同一原因失败**（乐品小卖铺 / 市客好品 / 大鱼文创店）；小鲨鱼折扣店报「查询商品失败」
+  - 源店「大鱼精选数码」自己在签署页显示 `确认签署（已签署）` 且按钮 disabled —— 所以是**源店签了、目标店没签**
+- **关键 API 细节（踩坑）**：
+  - `mall_goods_list` 的 `status` 入参**完全不生效**：`onSale` 返回 84 条、`offSale` 返回 100 条，84 条全部包含在 100 条里（交集 84 / 在售独有 0）。真实状态必须读记录里的 **`goodsStatus`** 字段（`onSale` / `soldOut`）
+  - 承诺函状态查询接口 `POST /guide-api/mall/protocol/query`，正确 body 是 `{"type":160068}`（食品类目）。带 `mallId` 查别的店铺返回 `40010 没有权限` —— 该接口只认当前登录店铺
+  - 签署页 `sign-protocol` **忽略 `mallId` / `mall_id` URL 参数**，永远是当前登录店铺。所以「代签」技术上不可行，必须人工切店签字
+  - 自动切换店铺：`/escort/mall/switch`、`/janus/api/user/switchMall` 等均不存在（返回 HTML 兜底或「未知URL」），只能走右上角 UI 下拉
+- **执行结果**：
+
+| 指标 | 数值 |
+|---|---|
+| 分析出的缺口 | 75 个（大鱼精选数码 75 / 大鱼文创店 0，后者在售仅 2 条且都是补差价商品） |
+| 铺货成功 | **6 个**（全部为非食品） |
+| 失败 | **69 个**：68 个缺食品承诺函 + 1 个属性错误 |
+| 乐品小卖铺商品数 | 58 → **64**（在售 46 / 下架 18） |
+
+- **成功的 6 个**：3E氨基酸洗面奶、匠品彼选眉笔、倍瑞傲LG牙膏、匠品素颜霜、机乐堂45W充电器、机乐堂60W数据线（入店为 `soldOut` 状态，需在乐品店铺手动上架）
+- **另 1 个非承诺函失败**：`828545052690 机乐堂30W充电器` → `"生产者(制造商)名称"属性值 …ShenzhenNitoPowerSourceTechnologyCo.,Ltd. 存在错误，应为:深圳市耐拓能源科技有限公司`（源商品属性本身带英文后缀，需在源店改属性）
+- **待人工处理**：
+  1. 用有权限的账号登录 → 切到 **乐品小卖铺** → 打开 `https://mms.pinduoduo.com/goods-tool/sign-protocol?type=food_safety` → 勾选同意 → 确认签署
+  2. 签完后重跑 `python tmp/sync/sync_dayu_to_lepin.py run` 即可续铺剩余 68 个（脚本按商品名去重，不会重复铺）
+  3. 市客好品 / 大鱼文创店同样需要签署（大鱼文创店还处于**三级惩罚**）
+- **脚本**：
+  - `tmp/sync/login_pdd.py`（账号登录刷新会话，会话约 2 天过期）
+  - `tmp/sync/sync_dayu_to_lepin.py`（`analyze` / `run`，含节流、限流退避、断点去重）
+  - `tmp/sync/test_food_targets.py`（跨店对照组实验）
+  - `tmp/sync/verify_lepin.py`（铺货结果核验）
+  - `tmp/sync/probe_*`（协议状态 / 签署页 / 店铺切换探测）
+
+## 2026-11-01 - 拼多多商品表：商品ID 提到首列（索引列）
+
+- **需求**：商品ID 这个字段放到表格第一个
+- **背景**：Base `MBcjbD0BhanE0EsQekzcGrjSnqb` 表「拼多多商品去重版本」（`tblbuawU5cCCUo7B`）建表时自动生成了索引列「文本」，一直空着（220 条全空），真正的「商品ID」排第 3
+- **关键限制**：飞书多维表格的索引列（主字段）**固定在第一列，不能删除、不能移动、也不能通过视图排序隐藏**；`+view-set-visible-fields` 传了不含「文本」的列表，接口仍会把主字段塞回首位
+- **做法**（索引列只能“换血”，不能挪动）：
+  1. 备份 220 条 `record_id → 商品ID` 映射到 `tmp/goods_sync/_promote_state.json`
+  2. 旧「商品ID」改名 `商品ID_旧` 腾出字段名 → 索引列「文本」改名「商品ID」
+  3. 走 bitable v1 `POST /records/batch_update` 分批（50/批）把商品ID 写进索引列
+  4. 全表校验：220 条 0 不一致 → 删除 `商品ID_旧`
+- **结果**：索引列 = 商品ID，表格首列即商品ID；字段数 19 → 18
+- **脚本**：`tmp/goods_sync/promote_goods_id.py`（`dump` / `rename` / `fill` / `verify` / `drop`，可重复执行）
+- **踩坑**：
+  - `lark-cli base +record-batch-update` 只支持**同值批量**，做不了逐行不同值，只能走原生 `+api` 的 `/records/batch_update`
+  - Windows 下 `lark-cli` 是 `.cmd`，`subprocess` 必须 `shell=True`，否则 stdout 为空
+  - JSON 直接拼进命令行会超长（`The command line is too long`），要落文件用 `--data @file.json`
+- **副作用**：SKU 明细表的「关联商品」是 link 字段，指向记录 ID 而非主字段值，改名+写值后关联不受影响（已抽查确认 `关联商品` 仍有值）
+
+## 2026-10-31 - 逆向拼多多 ERP 待发货页（`/erp/order/delivering`）
+
+- **需求**：确认上次是否逆向过待发货页，并补齐分析文档
+- **⚠️ 更正**：初稿误称「待发货链路本次首次分析」。核对源码后确认**待发货功能早已实现**：
+  - `POST /api/pinduoduo/erp-delivering/pending-list` → `pdd-erp-order-delivering-list-query.js`（已有滚动+去重）
+  - `POST /api/pinduoduo/erp-delivering/print-ship` → `pdd-erp-order-delivering-print-ship.js`
+  - 现有 JS **早已处理虚拟滚动**（`beast-core-scrollbar-root` + `orderNo` 去重）
+- **本文档真正增量**：
+  - 🆕 发现 `POST /escort/order/list`（`orderStatus:"WAIT_SHIP"`）可一次拉 **6427 条 / 120 字段**，`pageSize` 上限 ≥10000，可替代滚动方案
+  - 🆕 静态提取 **569 个** `escort/api/janus/honolulu` 接口路径（REA 解析 8 chunk / 161 万 AST 节点）
+  - 🆕 补齐面单/发货接口级链路：`waybill/fetch` → `waybill/print` → `order/delivery`
+  - 🆕 实测基础数据：仓库 `56764231013`、面单模板 `74689363378`、极兔 `shippingId:384`、打印机 `HPRT N31C`
+- **登录态坑（重要）**：
+  - 10-29 保存的所有 cookie（含工作台 4 个 profile）**全部 `43001 会话已过期`**，根因是拼多多会话有效期约 **2 天**
+  - 解法：用 `.env` 的 `PINDUODUO_USERNAME/PASSWORD` 通过 CDP 账号登录，实测成功跳转 `/home`
+  - 另发现：Chrome 136+ 禁止默认 profile 开 `--remote-debugging-port`，必须独立 `--user-data-dir`
+- **文档** [`docs/modules/pinduoduo/拼多多ERP-待发货页逆向分析.md`](modules/pinduoduo/拼多多ERP-待发货页逆向分析.md)（已含更正说明与「现有能力对照」）
+- **文档索引**：`docs/modules/README.md` 增加入口
+- **提速建议**：把 `pending-list` 内部从「滚动抓 DOM」换成「接口取数」，对外签名不变、零调用方改动
+
+## 2026-10-31 - 拼多多登录改为账号登录
+
+- **页面**：订单助手登录区在配置了 `PINDUODUO_USERNAME` 时不再展示扫码图，改为账号登录提示。
+- **行为**：进入商家后台登录页后点击「账号登录」，用 `.env` 的 `PINDUODUO_USERNAME` / `PINDUODUO_PASSWORD` 填表提交。未配置时仍回退扫码。
+- **失败**：密码错误、滑块、验证码只返回页面提示，密码不进日志和接口响应。
+- **页面**：账号登录时不再显示「正在获取登录二维码」转圈占位。已打开的旧页面需要刷新一次才会去掉这块。
+- **重新登录**：登录页是前端渲染的，URL 到了就立刻找「账号登录」会找不到。现在会等按钮出现再点，最多约 15 秒。
+
 ## 2026-10-29 - 小鲨鱼折扣店商品同步到市客好品（接口批量铺货）
 
 - **需求**：把小鲨鱼折扣店的商品同步到「彼选生活」和「市客好品」
@@ -5417,3 +5737,143 @@ kuaidi/
   - `_SNAPSHOT_INSERT_SQL` 改为 `INSERT IGNORE INTO ...`
   - `_row_tuple` 空字符串改为 `None`（MySQL NULL 友好）
   - 去掉 `dbPath` 返回字段（MySQL 无路径概念）
+
+## 2026-11-01 - 拼多多商品去重表：轮播图/SKU图分离 + SKU 明细关联表
+
+### 变更原因
+
+- 昨天（2026-10-31）的 `tmp/goods_sync` 采集脚本只产出了本地 JSON，**没有执行写飞书这一步**，
+  飞书表 `tblbuawU5cCCUo7B`（拼多多商品去重版本）只有建表时遗留的 5 条空记录，所以看起来"没有数据"。
+- 首轮补写后，「商品图片」字段把**轮播主图**和**SKU 规格图**混在一个附件列，无法区分；
+  且 SKU 的具体数据（SKU ID / 单买价 / 拼单价 / 库存 / 状态）完全没有落表，只能看汇总值。
+
+### 修改文件
+
+- `tmp/goods_sync/build_split.py`（新增）
+  - 从 `goods_detail.json` + `all_sku.json` 生成 `rows2.json` / `sku_rows.json`
+  - **轮播图**：取 `sku_rows[].platformGoodsImageUrl`（商品主图，跨店铺去重）
+  - **SKU 图**：取 `skuList[].thumbUrl`（按 SKU 顺序去重，回落 `platformImageUrl`）
+  - SKU 明细按**规格名归一化匹配**把 `skuList`（价格/规格/图）与 `sku_rows`（SKU ID/库存/状态）对齐，
+    匹配不到时退化为顺序匹配，避免 12 个商品因 SKU 顺序不同导致价格错位
+  - 价格口径修正：`price` = 单买价，`multiPrice` = 拼单价，`marketPrice` = 市场价（原先把 multiPrice 当"划线价"是错的）
+- `tmp/goods_sync/import_split.py`（新增）
+  - `update`：分页扫全表建立 `商品ID → record_id` 映射，逐条补齐新增字段
+  - `skus`：分批（100/批）写 SKU 明细表，并用 `[{"id": record_id}]` 建立与商品表的关联
+  - 幂等：`_split_state.json` 记录已更新的商品 / 已写入的 SKU / 已上传的图片
+- `tmp/goods_sync/upload_images.py`（新增）：只跑附件上传，可断点续传
+- `tmp/goods_sync/import_to_base.py`（新增）：首轮商品记录写入 + 附件上传（已被 `import_split.py` 取代）
+
+### 飞书表结构变更
+
+商品表 `tblbuawU5cCCUo7B`（拼多多商品去重版本）新增字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| 轮播图 | attachment | 商品主图 |
+| SKU图 | attachment | 各 SKU 规格图（去重） |
+| SKU明细(JSON) | text | 完整 SKU 明细 JSON 字符串 |
+| 轮播图数 | number | |
+| SKU图数 | number | |
+| 拼单价 | currency | 最低拼单价 |
+| 市场价 | currency | |
+
+新增表 `tblFy24CcNEarqqH`（拼多多SKU明细），字段：
+`SKU ID` / `规格` / `商品名称` / `商品ID` / `单买价` / `拼单价` / `市场价` / `库存` / `SKU状态` /
+`店铺` / `规格编码` / `重量` / `SKU图片` / `关联商品`
+
+- `关联商品` 与商品表建立**双向关联**，商品表侧自动生成反向字段 `SKU明细`
+
+### 执行结果
+
+- 商品表：220 条记录，轮播图 219 张、SKU 图 491 张、SKU 明细 JSON 全部写入
+- SKU 明细表：924 条记录，关联全部建立成功
+- 图片附件后台上传中（`tmp/goods_sync/_upload.log`）
+
+### 待办
+
+- 37 条 SKU 缺价格（原接口 `skuList` 未返回对应 SKU，多为已 `delete` 状态）
+- 商品表旧的「商品图片」混合列仍保留，确认新字段无误后可删除
+
+---
+
+## 2026-11-01 - 拼多多商品主数据：改用 MMS 接口抓完整图集与资质
+
+### 变更原因（重要修正）
+
+上一版用 ERP 接口 `origin_sku/platform_goods` 抓商品图，得出"轮播图只有 1 张"的**错误结论**。
+实际排查发现：
+
+1. ERP 接口确实只返回 1 张 `platformGoodsImageUrl`，不含轮播图组，**不是正确数据源**
+2. 拼多多商家后台（MMS）的编辑页明确显示"商品轮播图 已上传 0/10 张"，即最多 10 张
+3. 我最初拼接的编辑页 URL `/goods/goods_add/index?type=edit&goods_id=xxx` 是**猜测的**，
+   `goods_id` 参数被忽略，页面实际加载的是列表第一个商品，导致抓错对象
+
+### 正确的数据源（MMS，非 ERP）
+
+| 接口 | 用途 |
+|---|---|
+| `POST /glide/v2/mms/query/commit/on_shop/detail` `{"goods_id": <int>}` | 商品完整详情 |
+| `POST /draco-ms/mms/query-goods-property` `{"goods_id": <int>}` | 资质属性（SC码/化妆品批号/3C） |
+| `POST /vodka/v2/mms/query/display/mall/goodsList` | 商品列表（易限流，改用 DOM 翻页） |
+
+`on_shop/detail` 返回的图片分组：
+
+| 字段 | 含义 |
+|---|---|
+| `carousel_gallery` | **轮播主图组**（最多 10 张，实测平均 4.7 张） |
+| `detail_gallery` | 详情页长图 |
+| `label_gallery` | 商品标签图 |
+| `package_label_gallery` | 包装标签图 |
+| `nutrition_gallery` / `ingredient_gallery` | 营养成分表 / 配料表 |
+| `medical_device_certificate_gallery` | 医疗器械证件 |
+
+### 新增文件
+
+- `tmp/goods_sync/pull_mms_full.py` — 首版批量抓取（按 ERP 商品 ID）
+- `tmp/goods_sync/sync_shop.py` — 按店铺抓取 + 写入，支持 `pull` / `write` / `status`
+- `tmp/goods_sync/fill_v2.py` — **慢速翻页版**（DOM 翻页收集 ID，仅「在售中」）
+- `tmp/goods_sync/write_mms.py` — 字段值 + 图片附件写入（`fields` / `images`）
+- `tmp/goods_sync/verify_shop_slow.py` / `one_call.py` / `read_dom_count.py` — 商品总数核对
+- `tmp/goods_sync/probe_pager.py` / `probe_correct.py` / `probe_edits.py` — 接口与分页器探测
+
+### 关键坑点
+
+1. **限流**：`mall/goodsList` 接口频繁调用会返回「操作太过频繁，请稍后再试！」，
+   且列表返空数组（`goods_list: []`），**不是真的没有商品**，容易被误判为"本店只有 49 个"
+   - 解决：改为从页面 DOM 翻页读取商品 ID，每页等 6.5 秒，每商品间隔 4 秒
+2. **翻页器选择器**：`li[class*="pagerItem"]`（PGT_pagerItem_5-194-0）
+3. **店铺隔离**：MMS 按登录店铺隔离，跨店铺商品返回「该商品不属于该店铺」
+
+### 飞书表字段扩充（商品表 `tblbuawU5cCCUo7B`）
+
+图片类（7 个）：`轮播图` / `详情图` / `标签图` / `包装标签图` / `营养成分表` / `配料表`
++ `详情图数` / `标签图数`
+
+资质类（25 个）：`资质类型`（食品/化妆品/3C数码/纺织品/其他）/ `资质编号` /
+`食品生产许可证(SC)` / `化妆品批准文号` / `化妆品生产许可证` / `3C认证编号` /
+`是否特殊用途化妆品` / `生产厂名` / `生产厂址` / `生产企业` / `生产企业地址` /
+`注册人/备案人` / `注册人/备案人地址` / `责任企业` / `责任企业地址` /
+`保质期(天)` / `净含量` / `生产日期` / `贮藏条件` / `认证标准` / `品牌` /
+`产地` / `包装方式` / `商品类目` / `商品货号`
+
+### 执行结果（大鱼精选数码）
+
+- **在售商品 82 个全部抓完**（页面显示「共有 82 条」，100% 覆盖）
+- 轮播主图 **386 张**（分布：5 张 54 个、4 张 13 个、2 张 5 个、9 张 1 个、10 张 1 个、1 张 2 个）
+- 详情图 **473 张**
+- 包装标签图 **71 张**
+- SKU **106 条**（含单买价 / 拼单价 / 库存 / 规格 / SKU 图）
+- 资质：SC 码 69 个、化妆品批号 3 个、3C 2 个
+- 字段值与图片附件已全部写入飞书
+
+### 范围约定
+
+- **只抓「在售中」商品，不抓已下架/已售罄**（用户明确要求）
+- `fill_v2.py` 已加 `ENSURE_ONSALE` 确保停留在在售标签页
+
+### 待办
+
+- 其余 8 个店铺（乐品小卖铺、匠品好物等）需切换登录店铺后逐个抓取
+- 商品表旧的「商品图片」混合列待删除
+
+---

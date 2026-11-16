@@ -73,6 +73,15 @@ _tmp_out.txt
 _run_match_out.json
 nest_ai_chat_body.json
 
+# 临时调试产物（探测脚本、抓包结果、Chromium profile、商品图片缓存等）
+# 这些是运行时/调试数据，不属于源码，禁止提交
+tmp/
+/tmp
+
+# 商品映射表：随包分发的种子在 _internal/config/，运行时业务数据不应进源码
+# 开发环境写入路径 = 项目根 config/goods_mapping.json，会被业务操作持续改写
+/config/goods_mapping.json
+
 # Batch scripts (optional, uncomment if you don't want to track them)
 # *.bat
 *.exe

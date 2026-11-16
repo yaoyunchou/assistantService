@@ -12,6 +12,10 @@ window_min_height = 600
 window_resizable = true
 tray_enabled = true
 use_native_window = true
+# 启动后驻留托盘、不弹界面（true = 开机自启/双击 exe 都只在托盘里跑）
+start_minimized = false
+# 启动时是否显示界面；一般由 start_minimized 推导，留空即跟随
+auto_open_browser = true
 log_level = "INFO"
 enable_devtools = false
 browser_lazy_init = true

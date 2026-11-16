@@ -13,7 +13,7 @@
 - 📡 **途强助手** - 途强智能设备管理平台（iot.tqiot.com）自动化，支持自动登录与最近 30 天记录获取
 - 📦 **1688 订单提取** - 从 1688 待收货订单列表提取订单与收货信息，支持同步到飞书多维表格（Web 页与命令行脚本）
 - 🛍️ **淘宝商品上架** - Playwright 以图发品全链路（本地上传 → 主图审计/补救 → 类目确认 → 发布填表 → 提交 → Excel 回填）；数据目录 `C:\Users\yao\Desktop\work\电商数据\淘宝`；详见 `docs/淘宝商品上传/淘宝商品上传-Playwright开发文档.md`
-- 🐟 **闲鱼商品** - Playwright 自动化闲鱼卖家工作台：本地 Excel 队列发布（`/tools/goofish`）+ 在线商品管理（`/goofish/items`，上下架/改价改描述/删除）；取数以 `lib.mtop` 直调为主、DOM 抓取兜底；内置接口探测器 `POST /api/goofish/probe`；数据目录 `C:\Users\yao\Desktop\work\电商数据\闲鱼`；详见 `docs/modules/goofish/闲鱼模块-Playwright开发文档.md`
+- 🐟 **闲鱼商品** - Playwright 自动化闲鱼卖家工作台：飞书多维表格队列发布（`/tools/goofish`，数据源为「闲鱼商品收藏」表）+ 在线商品管理（`/goofish/items`，上下架/改价改描述/删除）；取数以 `lib.mtop` 直调为主、DOM 抓取兜底；内置接口探测器 `POST /api/goofish/probe`；详见 `docs/modules/goofish/闲鱼模块-Playwright开发文档.md`
 - ⚡ **安特限时秒杀采集** - 对接 `https://pc.antexiadan.com` pcapi；浏览器采集/搜索前自动登录门禁（`.env`：`ANTEXIADAN_USERNAME` / `ANTEXIADAN_PASSWORD`）；支持 Chrome 扩展页内注入与 Python 直连 CLI；采集结果 POST 入库（MySQL），提供 products / batch 查询；**预售抢购**页 `/antexiadan/presale-rush`：开售前 20 分钟加购、到点结算（支付页人工确认）
 - ⚙️ **模块化配置** - 支持通过配置控制功能模块的启用/禁用和启动时机
 - 🔧 **可扩展架构** - 工具管理器设计，方便添加新工具
@@ -294,9 +294,8 @@ pip install -r ../requirements.txt
 playwright install chromium
 cp ../.env.example ../.env    # 填入 Nest、飞书等
 
-# Mac 上使用淘宝/闲鱼模块时必填：
+# Mac 上使用淘宝模块时必填（闲鱼已改飞书表，无需本地目录）：
 export TAOBAO_DATA_DIR="$HOME/电商数据/淘宝"
-export GOOFISH_DATA_DIR="$HOME/电商数据/闲鱼"
 
 python web.py
 # 浏览器访问 http://127.0.0.1:8887（端口以 PORT / app_config.toml 为准）
@@ -485,13 +484,15 @@ python -m spider.taobao.cli --next-pending
 ### 闲鱼商品
 
 基于 Playwright 的闲鱼卖家工作台自动化，覆盖**商品发布**与**在线商品管理**两块。
-数据来自 `C:\Users\yao\Desktop\work\电商数据\闲鱼`（总表 `闲鱼商品汇总.xlsx` + 单品目录 `商品信息.xlsx` + `images/`）。
+待发布队列是**飞书多维表格**「闲鱼商品收藏」（`tblvYu6ajF6zwyED`）：采集端往表里写，
+发布端读 `上架状态 = 待上架` 的记录，图片从飞书附件下载到本地缓存后再上传，
+上架成功后把状态/链接/时间/商品ID 写回同一行。**不再依赖本地 Excel。**
 
 **前置**：首次需在弹出的 Chromium 窗口扫码登录闲鱼卖家账号（复用 BrowserPool 持久化 Profile，日常 Chrome 的登录不算）。
 
 **页面**：
 
-- 侧栏 **电商 → 闲鱼发布**（`/tools/goofish`）：本地待发布队列、单条发布、发布下一个
+- 侧栏 **电商 → 闲鱼发布**（`/tools/goofish`）：飞书队列预览、单条发布、发布下一个
 - 侧栏 **电商 → 闲鱼商品管理**（`/goofish/items`）：在线商品列表、上下架、改价/改描述、删除（二次确认）
 
 **取数策略**（返回体 `source` 字段标明实际路径）：
@@ -508,10 +509,11 @@ python -m spider.taobao.cli --next-pending
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/goofish/login-status` | 登录态（mtop 探针判定） |
-| GET | `/api/goofish/pending` | 本地待发布队列 |
+| GET | `/api/goofish/pending` | 飞书待发布队列（`?status=all` 返回全部） |
 | POST | `/api/goofish/publish` | 按 `keyword` / `title` 发布单条 |
 | POST | `/api/goofish/publish-next` | 发布队列第一条 |
-| POST | `/api/goofish/mark-uploaded` | 手动回填上架信息 |
+| POST | `/api/goofish/mark-uploaded` | 手动回填上架信息（`record_id` 优先） |
+| POST | `/api/goofish/queue/fields` | 补齐回写字段（上架链接/时间/商品ID） |
 | POST | `/api/goofish/probe` | 探测真实 mtop 接口 |
 | GET | `/api/goofish/items` | 在线商品列表 |
 | POST | `/api/goofish/items/<id>/online` / `offline` | 上架 / 下架 |
@@ -793,8 +795,11 @@ class MyTool:
 
 - `HOST`: 服务地址（默认: 127.0.0.1）
 - `PORT`: 服务端口（默认: 8887）
-- `HEADLESS`: 浏览器无头模式（默认: True）
-- `AUTO_OPEN_BROWSER`: 启动时自动打开浏览器（默认: True）
+- `HEADLESS`: **自动化浏览器（Playwright Chromium）**是否无头运行（默认: True）。注意它不影响本程序自己的界面窗口
+- `AUTO_OPEN_BROWSER`: 启动时是否显示界面（False = 只跑服务不弹任何界面）
+- `START_MINIMIZED`: 启动后驻留托盘，不弹出窗口（需 `TRAY_ENABLED=true`；对应设置页「启动后驻留托盘」）
+  - **实现要点**：窗口仍会被创建（`hidden=True`），只是不显示。不能跳过创建——`webview.start()` 只能在主线程调用，窗口没创建就再也补不回来，托盘「打开界面」会退化成浏览器
+- `USE_NATIVE_WINDOW`: 用原生窗口（True）还是系统浏览器（False）
 - `TRAY_ENABLED`: 是否启用系统托盘（默认: True）
 
 ## 常见问题
