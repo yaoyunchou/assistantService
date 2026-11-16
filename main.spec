@@ -179,6 +179,10 @@ _pack_datas = [
     (str(project_root / 'module_config.toml'), '.'),
     # 库存商品信息→商品名称映射（库存同步 / 映射页）；与 exe 同目录 config/ 可继续编辑
     (str(project_root / 'config' / 'inventory_product_mapping.json'), 'config'),
+    # 商品映射种子（spuId→店铺商品）。该文件已不纳入版本管理（业务数据），
+    # 缺失时跳过，运行时由可写路径 config/goods_mapping.json 提供
+    *([(str(project_root / 'config' / 'goods_mapping.json'), 'config')]
+      if (project_root / 'config' / 'goods_mapping.json').is_file() else []),
     # 定时任务默认列表（与仓库 scheduler/tasks.toml 一致；运行时可继续改 exe 旁 scheduler/tasks.toml）
     (str(project_root / 'scheduler' / 'tasks.toml'), 'scheduler'),
     # Playwright 注入脚本（erp_order_sync / order_address_sync 通过 __file__ 引用）
