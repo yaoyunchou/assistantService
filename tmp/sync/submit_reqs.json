@@ -1,7 +1,0 @@
-[
-  {
-    "method": "POST",
-    "url": "https://mms.pinduoduo.com/escort/origin_sku/platform_goods_copy",
-    "post": "{\"sourceMallId\":901344969,\"sourcePlatformGoodsId\":1020871070233,\"targetMallIdList\":[849486977]}"
-  }
-]
