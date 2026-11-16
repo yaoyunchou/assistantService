@@ -1,5 +1,46 @@
 # 变更日志
 
+## 2026-11-16（续）- Git 仓库整理：分批提交 + 数据文件停止跟踪
+
+- **背景**：用户要求「把 git 处理好，需要提交的提交，处理的处理」。
+  当时工作区有 39 个修改文件 + 8 个未跟踪文件，混着三类东西：
+  真实代码改动、运行时业务数据、临时调试产物。
+
+- **分批提交（8 个 commit，按逻辑边界拆分）**：
+
+| Commit | 内容 |
+|---|---|
+| `70c11c4` | `refactor(goofish)` 待发布队列改用飞书多维表格，移除 Excel 依赖（17 files, +483 −553） |
+| `e1b2bf3` | `fix(pinduoduo)` 账号密码登录加节流与审计 + 库存匹配推荐依据（12 files, +1901 −537） |
+| `09180c4` | `fix(desktop)` 后台驻留偏好失效 + 托盘无法唤起原生窗口（12 files, +531 −132） |
+| `c6d4bfb` | `docs:` 配置模板与环境变量说明同步 |
+| `5b802b3` | `data:` 商品映射种子快照（70 个 spuId 全部已确认） |
+| `6cc607a` | `chore:` 商品映射表停止跟踪 |
+| `296d4a1` | `build:` 打包时按需包含商品映射种子 |
+| `caad412` | `chore:` 忽略 `dist_backup/` |
+
+- **数据文件判定**：
+  - `config/goods_mapping.json` 改动 308 行，内容是审核状态（待审核→已确认）与时间戳，
+    属**运行时业务数据**。且 `get_safe_data_path()` 在开发环境返回项目根路径，
+    即**该文件就是写入目标本身**，业务操作会持续污染源码 → 决定提交种子快照后停止跟踪；
+  - 检查发现 `main.spec` **原本并未打包该文件**（只打 `inventory_product_mapping.json`），
+    停止跟踪后新克隆会缺文件 → 补上「存在才打包」的条件项，并实测确认打入 `_internal/config/`（33KB）。
+
+- **敏感信息扫描**：`git diff` 全量搜索 password/secret/api_key/token/open_id，
+  命中项均为**占位符或字段名**（`your_pdd_password`、`PINDUODUO_PASSWORD = os.getenv(...)`），
+  唯一真实值 `GOOFISH_QUEUE_APP_TOKEN=MBcjb...` 是已在代码中硬编码的飞书 Base token（非密钥）。
+
+- **验证**：
+  - `pytest tests/unit` → **195 passed**；
+  - 分批提交前分别验证对应模块测试（闲鱼 55 / 拼多多 35 / 桌面 15）均通过；
+  - `git status` 工作区**完全干净**（含 `--untracked-files=all`）；
+  - 重新打包后启动，`GET /health` →
+    `native_window_created: true, native_window_visible: true, start_minimized: true`。
+
+- **当前状态**：`feature/mac` 领先 `origin/feature/mac` **11 个提交**（尚未推送）。
+  其中 `d7e0480`、`52e1f77` 为原有提交；`tmp/` 的 1702 个垃圾文件仍留在本地历史中
+  （用户已确认不清理历史，仅停止跟踪）。
+
 ## 2026-11-16（续）- 停止跟踪 `tmp/` 临时调试产物
 
 - **现象**：用户发现 `tmp/goods_sync/images2/carousel/947323587862_0_53e022a01b0d.jpeg`
