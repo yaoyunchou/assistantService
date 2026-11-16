@@ -82,6 +82,9 @@ tmp/
 # 开发环境写入路径 = 项目根 config/goods_mapping.json，会被业务操作持续改写
 /config/goods_mapping.json
 
+# 重新打包前的 dist 运行数据备份（logs/data 等，本地临时）
+dist_backup/
+
 # Batch scripts (optional, uncomment if you don't want to track them)
 # *.bat
 *.exe
