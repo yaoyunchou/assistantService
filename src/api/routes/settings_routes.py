@@ -105,7 +105,7 @@ def manage_app_config():
                 'require_restart': result['require_restart']
             }
             if result['require_restart']:
-                response_data['message'] = '配置已保存，但需要重启应用才能生效（端口或主机配置已更改）'
+                response_data['message'] = '配置已保存，重启应用后生效（端口/主机/窗口与托盘相关配置）'
             else:
                 response_data['message'] = '配置已保存并应用（无需重启）'
             return jsonify(response_data), 200
@@ -125,8 +125,10 @@ def manage_app_config():
 def quick_toggle_headless():
     """
     GET: 返回当前 headless 状态
-    POST: body = { "headless": bool }；
-          - 持久化到 app_config.toml（合并保存）
+    POST: body = { "headless": bool, "persist": bool = true }；
+          - persist=true（默认）：持久化到 app_config.toml（合并保存）
+          - persist=false：只改本次运行状态，不写盘（淘宝/闲鱼页面临时弹窗用，
+            避免覆盖用户在设置里选的「后台运行」）
           - 更新 Config.HEADLESS 与 BrowserPool.headless
           - 软重启浏览器 context（如非空且未占用），下次任务以新模式启动
     """
@@ -147,26 +149,36 @@ def quick_toggle_headless():
         if 'headless' not in data:
             return jsonify({'success': False, 'error': '缺少 headless 字段'}), 400
         new_val = bool(data['headless'])
+        persist = data.get('persist', True)
+        if persist is None:
+            persist = True
         old_val = bool(Config.HEADLESS)
 
-        config_manager.save_config({'headless': new_val})
-        Config.HEADLESS = new_val
+        if persist:
+            # 持久偏好：写盘 + 改内存，重启后依然生效
+            config_manager.save_config({'headless': new_val})
+            Config.HEADLESS = new_val
 
         restarted = False
         restart_msg = ''
         pool = get_browser_pool()
         if pool is not None:
+            was_pool_headless = bool(pool.headless)
             pool.headless = new_val
-            if old_val != new_val:
+            if was_pool_headless != new_val:
                 if pool._busy:
                     restart_msg = '当前有浏览器任务在跑，软重启已排队，任务结束后立即生效'
                 else:
                     restart_msg = '已立即重启浏览器'
                 restarted = pool.restart_browser_context()
+            elif old_val != new_val:
+                restart_msg = '已切换'
 
         return jsonify({
             'success': True,
-            'headless': new_val,
+            'headless': bool(Config.HEADLESS),
+            'pool_headless': bool(pool.headless) if pool is not None else None,
+            'persisted': bool(persist),
             'changed': old_val != new_val,
             'restarted': restarted,
             'message': restart_msg or ('headless 已切换为 ' + str(new_val)),

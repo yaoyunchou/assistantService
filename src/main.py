@@ -163,9 +163,11 @@ def on_window_closing():
 
 
 def show_native_window():
-    """显示原生窗口（如果已创建）或创建新窗口
-    
-    优化：使用最直接的方法快速恢复窗口，避免慢操作
+    """显示原生窗口（托盘「打开界面」/ 双击图标走这里）。
+
+    窗口对象必须在主线程 ``create_native_window()`` 时才持有；
+    若没有，说明启动逻辑有问题（例如曾经为了「后台驻留」跳过创建窗口），
+    此时无法补救，只能回退到浏览器。
     """
     global webview_window, _window_created
     
@@ -174,57 +176,53 @@ def show_native_window():
         
         # 检查窗口是否存在
         if not _window_created or not webview_window:
-            logger.warning("窗口不存在，无法从托盘创建新窗口（webview.start() 必须在主线程）")
-            return create_native_window_in_thread()
+            logger.error(
+                "原生窗口对象不存在，无法唤起 —— 启动时未创建窗口。"
+                "（webview.start() 只能在主线程调用，窗口无法事后补建）"
+            )
+            return open_in_browser_fallback("启动时未创建原生窗口")
         
         # 窗口已存在，使用最直接的方法快速恢复
         try:
-            # 对于隐藏的窗口，使用 show() 显示窗口
-            # 对于最小化的窗口，使用 restore() 恢复
+            # 对于隐藏的窗口用 show()；对于最小化的窗口用 restore()
+            shown_ok = False
             try:
                 webview_window.show()
-                logger.info("窗口已从隐藏状态显示")
-            except (AttributeError, Exception) as show_error:
-                # 如果 show() 不支持或失败，尝试 restore()
+                shown_ok = True
+                logger.info("[ShowWindow] window.show() 调用成功")
+            except Exception as show_error:
+                logger.warning(f"[ShowWindow] show() 失败: {type(show_error).__name__}: {show_error}")
                 try:
                     webview_window.restore()
-                    logger.info("窗口已从最小化状态恢复")
-                except (AttributeError, Exception) as restore_error:
-                    logger.warning(f"恢复窗口失败: show()={show_error}, restore()={restore_error}")
-            
+                    shown_ok = True
+                    logger.info("[ShowWindow] window.restore() 调用成功")
+                except Exception as restore_error:
+                    logger.warning(
+                        f"[ShowWindow] restore() 也失败: "
+                        f"{type(restore_error).__name__}: {restore_error}"
+                    )
+
+            if not shown_ok:
+                return open_in_browser_fallback("show()/restore() 均失败")
+
             # 尝试将窗口置于前台（可选，可能在某些平台不支持）
             try:
                 webview_window.bring_to_front()
-            except (AttributeError, Exception):
+            except Exception:
                 # 某些平台可能不支持 bring_to_front，忽略错误
                 pass
             
             return True
             
         except Exception as e:
-            logger.warning(f"restore() 方法失败: {e}，尝试 show() 方法")
-            # 如果 restore() 失败，尝试 show()（可能窗口被隐藏了）
-            try:
-                webview_window.show()
-                logger.info("窗口已显示")
-                
-                # 再次尝试 restore()
-                try:
-                    webview_window.restore()
-                    logger.info("窗口已恢复")
-                except:
-                    pass
-                
-                return True
-            except Exception as show_error:
-                logger.error(f"显示窗口失败: {show_error}")
-                # 如果都失败，回退到浏览器模式
-                logger.warning("窗口对象可能已失效，无法恢复窗口")
-                return create_native_window_in_thread()
+            logger.error(
+                f"[ShowWindow] 显示窗口过程异常: {type(e).__name__}: {e}", exc_info=True
+            )
+            return open_in_browser_fallback(f"显示窗口异常: {e}")
             
     except ImportError:
         logger.warning("pywebview 未安装")
-        return False
+        return open_in_browser_fallback("pywebview 未安装")
     except Exception as e:
         logger.error(f"显示窗口时出错: {e}", exc_info=True)
         return False
@@ -284,17 +282,19 @@ def _get_window_icon_path():
         return None
 
 
-def create_native_window_in_thread():
-    """在后台线程中创建原生窗口（非阻塞）
-    
-    注意：这个方法只能用于从托盘图标打开窗口的情况
-    因为 webview.start() 必须在主线程中调用
+def open_in_browser_fallback(reason: str = ""):
+    """原生窗口不可用时的兜底：用系统浏览器打开 Web 界面。
+
+    注意：这不是「在后台线程创建原生窗口」—— ``webview.start()`` 只能在主线程调用，
+    窗口一旦没在主线程创建，就再也补不回来了，只能走浏览器。
     """
     try:
         import webbrowser
-        # 如果窗口无法显示，回退到浏览器模式
         url = f"http://{Config.HOST}:{Config.PORT}"
-        logger.info(f"无法显示原生窗口，使用浏览器打开: {url}")
+        if reason:
+            logger.warning(f"原生窗口不可用（{reason}），改用系统浏览器打开: {url}")
+        else:
+            logger.info(f"使用系统浏览器打开: {url}")
         webbrowser.open(url)
         return True
     except Exception as e:
@@ -302,10 +302,24 @@ def create_native_window_in_thread():
         return False
 
 
+def create_native_window_in_thread():
+    """【已废弃】保留仅为向后兼容，行为等同 open_in_browser_fallback()。
+
+    历史命名有误导性：webview.start() 必须在主线程调用，此函数从来没能创建过窗口，
+    实际一直是「回退到浏览器」。新代码请直接用 open_in_browser_fallback(reason)。
+    """
+    return open_in_browser_fallback("调用了已废弃的 create_native_window_in_thread")
+
+
 def create_native_window():
     """创建原生窗口显示Web界面（在主线程中调用，会阻塞直到窗口关闭）
-    
-    注意：调用此函数前应确保服务已就绪（通过 wait_for_server_ready()）
+
+    注意：调用此函数前应确保服务已就绪（通过 wait_for_server_ready()）。
+
+    ``Config.START_MINIMIZED=True`` 时窗口仍会被**创建**（只是创建即隐藏），
+    这样托盘「打开界面」才能正常把它 show() 出来。
+    若这里跳过创建，webview.start() 必须在主线程的限制会让托盘无法补建窗口，
+    只能回退到浏览器打开。
     """
     global webview_window, _window_created
     
@@ -313,7 +327,8 @@ def create_native_window():
         import webview
         
         url = f"http://{Config.HOST}:{Config.PORT}"
-        logger.info(f"正在创建原生窗口: {url}")
+        _hidden = bool(getattr(Config, 'START_MINIMIZED', False))
+        logger.info(f"正在创建原生窗口: {url}（hidden={_hidden}）")
         logger.info(f"窗口标题: {Config.WINDOW_TITLE}")
         logger.info(f"窗口大小: {Config.WINDOW_WIDTH}x{Config.WINDOW_HEIGHT}")
         
@@ -332,7 +347,9 @@ def create_native_window():
                     height=Config.WINDOW_HEIGHT,
                     min_size=(Config.WINDOW_MIN_WIDTH, Config.WINDOW_MIN_HEIGHT),
                     resizable=Config.WINDOW_RESIZABLE,
-                    on_top=False
+                    on_top=False,
+                    # start_minimized=True：窗口以隐藏方式创建，启动后只驻留托盘
+                    hidden=bool(getattr(Config, 'START_MINIMIZED', False)),
                 )
                 
                 # 设置窗口关闭事件处理
@@ -347,8 +364,12 @@ def create_native_window():
                     logger.error(f"设置窗口关闭事件失败: {e}，将使用默认行为")
                 
                 _window_created = True
-                logger.info("原生窗口已创建")
-                logger.info("提示: 点击窗口关闭按钮将隐藏窗口到系统托盘（任务栏图标会消失）")
+                logger.info("原生窗口已创建（对象已持有，托盘可随时 show）")
+                if _hidden:
+                    logger.info("启动模式：后台驻留（窗口已隐藏，仅在系统托盘可见）")
+                    logger.info("提示: 双击托盘图标可随时打开原生界面")
+                else:
+                    logger.info("提示: 点击窗口关闭按钮将隐藏窗口到系统托盘（任务栏图标会消失）")
                 logger.info("窗口将阻塞主线程，直到应用退出...")
                 
                 # webview.start() 必须在主线程中调用，并且会阻塞直到窗口关闭
@@ -552,26 +573,24 @@ def signal_handler(signum, frame):
 
 
 def on_tray_open():
-    """托盘图标打开界面回调（优化：快速响应）"""
+    """托盘图标打开界面回调（双击图标 / 菜单「打开界面」）。"""
+    logger.info(
+        "[TrayOpen] 收到打开界面请求 use_native_window=%s window_created=%s window_obj=%s",
+        Config.USE_NATIVE_WINDOW, _window_created, webview_window is not None,
+    )
     if Config.USE_NATIVE_WINDOW:
-        # 尝试显示已存在的窗口（快速操作，不记录过多日志）
         try:
-            if not show_native_window():
-                # 如果显示失败，尝试重新创建
-                create_native_window_in_thread()
+            # show_native_window() 内部已含「窗口不存在 → 回退浏览器」逻辑
+            if show_native_window():
+                logger.info("[TrayOpen] 原生窗口已唤起")
+            else:
+                logger.warning("[TrayOpen] 原生窗口唤起失败，已回退浏览器")
         except Exception as e:
-            logger.error(f"打开窗口失败: {e}")
-            # 回退到浏览器模式
-            try:
-                import webbrowser
-                url = f"http://{Config.HOST}:{Config.PORT}"
-                webbrowser.open(url)
-            except:
-                pass
+            logger.error(f"[TrayOpen] 打开窗口失败: {e}", exc_info=True)
+            open_in_browser_fallback("托盘唤起窗口异常")
     else:
-        import webbrowser
-        url = f"http://{Config.HOST}:{Config.PORT}"
-        webbrowser.open(url)
+        logger.info("[TrayOpen] use_native_window=false，按配置使用浏览器")
+        open_in_browser_fallback()
 
 
 def on_tray_quit():
@@ -594,6 +613,42 @@ def on_tray_quit():
     # os._exit() 会立即终止进程，不会抛出异常
     import os
     os._exit(0)
+
+
+def resolve_launch_mode(use_native_window: bool, start_minimized: bool,
+                        tray_enabled: bool, auto_open_browser: bool) -> dict:
+    """决定启动时走哪条界面策略（纯函数，便于单测）。
+
+    **关键不变量**：只要 ``use_native_window=True``，就必须 ``create_window``
+    （即使隐藏）。因为 ``webview.start()`` 只能在主线程调用，窗口一旦没在主线程
+    创建，托盘「打开界面」就再也补不回来，只能退化成浏览器打开。
+
+    Returns:
+        dict: {
+            'create_native_window': 是否在主线程创建原生窗口（含隐藏）,
+            'window_hidden':        创建时是否隐藏,
+            'open_browser':         是否自动用系统浏览器打开,
+        }
+    """
+    minimized = bool(start_minimized)
+    if minimized and not tray_enabled:
+        # 没有托盘就没有任何入口能再打开界面，忽略「后台驻留」
+        minimized = False
+
+    if use_native_window:
+        return {
+            # 无论是否后台驻留都要创建，差异只在 hidden
+            'create_native_window': True,
+            'window_hidden': minimized,
+            'open_browser': False,
+        }
+
+    return {
+        'create_native_window': False,
+        'window_hidden': False,
+        # 浏览器模式下，后台驻留则不再自动开浏览器
+        'open_browser': bool(auto_open_browser and not minimized),
+    }
 
 
 def main():
@@ -639,46 +694,62 @@ def main():
         # 注册退出时的清理函数
         atexit.register(cleanup)
         
-        # 根据配置选择界面模式
-        if Config.AUTO_OPEN_BROWSER:
-            # 无论是原生窗口还是浏览器模式，都需要先等待服务就绪
+        # ── 启动界面策略 ──────────────────────────────────────────────
+        _mode = resolve_launch_mode(
+            use_native_window=Config.USE_NATIVE_WINDOW,
+            start_minimized=getattr(Config, 'START_MINIMIZED', False),
+            tray_enabled=Config.TRAY_ENABLED,
+            auto_open_browser=Config.AUTO_OPEN_BROWSER,
+        )
+        _start_minimized = bool(getattr(Config, 'START_MINIMIZED', False))
+        if _start_minimized and not _mode['window_hidden'] and Config.USE_NATIVE_WINDOW:
+            logger.warning("start_minimized=true 但 tray_enabled=false，无入口打开界面，已忽略")
+            Config.START_MINIMIZED = False
+            _start_minimized = False
+
+        if _mode['create_native_window']:
+            # 原生窗口：无论是否后台驻留都必须创建（差异只在 hidden），否则托盘无法唤起
+            if _mode['window_hidden']:
+                logger.info("启动模式: 后台驻留（窗口已隐藏，双击托盘图标打开）")
             logger.info("等待Flask服务就绪...")
             if not wait_for_server_ready():
                 logger.warning("服务启动超时，但仍将尝试打开界面")
             else:
                 logger.info("Flask服务已就绪，现在可以安全打开界面")
-            
-            if Config.USE_NATIVE_WINDOW:
-                # 使用原生窗口模式
-                try:
-                    create_native_window()  # 这会阻塞直到窗口关闭
-                except Exception as e:
-                    logger.error(f"原生窗口模式失败: {e}", exc_info=True)
-                    # 回退到等待模式
-                    try:
-                        while not shutdown_event.is_set():
-                            time.sleep(1)
-                    except KeyboardInterrupt:
-                        logger.info("\n收到中断信号")
-                        shutdown_event.set()
-            else:
-                # 浏览器模式
-                try:
-                    open_browser()
-                except Exception as e:
-                    logger.error(f"打开浏览器失败: {e}", exc_info=True)
-                
-                logger.info("按 Ctrl+C 或通过系统托盘退出应用")
-                
-                # 主线程等待，直到收到关闭信号
+            try:
+                create_native_window()  # 阻塞主线程，直到应用退出
+            except Exception as e:
+                logger.error(f"原生窗口模式失败: {e}", exc_info=True)
                 try:
                     while not shutdown_event.is_set():
                         time.sleep(1)
                 except KeyboardInterrupt:
                     logger.info("\n收到中断信号")
                     shutdown_event.set()
+        elif _mode['open_browser']:
+            # 浏览器模式，且允许自动打开
+            logger.info("等待Flask服务就绪...")
+            if not wait_for_server_ready():
+                logger.warning("服务启动超时，但仍将尝试打开界面")
+            else:
+                logger.info("Flask服务已就绪，现在可以安全打开界面")
+            try:
+                open_browser()
+            except Exception as e:
+                logger.error(f"打开浏览器失败: {e}", exc_info=True)
+
+            logger.info("按 Ctrl+C 或通过系统托盘退出应用")
+
+            try:
+                while not shutdown_event.is_set():
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                logger.info("\n收到中断信号")
+                shutdown_event.set()
         else:
-            # 禁用自动打开，只等待服务启动
+            # 纯后台：只跑服务，不创建窗口也不开浏览器
+            if _start_minimized:
+                logger.info("启动模式: 后台驻留（不自动打开界面，可通过托盘或地址访问）")
             logger.info("等待Flask服务就绪...")
             if wait_for_server_ready():
                 logger.info("Flask服务已就绪，应用正在后台运行")
@@ -687,7 +758,6 @@ def main():
             
             logger.info("按 Ctrl+C 或通过系统托盘退出应用")
             
-            # 主线程等待，直到收到关闭信号
             try:
                 while not shutdown_event.is_set():
                     time.sleep(1)

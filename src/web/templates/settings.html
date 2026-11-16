@@ -298,6 +298,11 @@
             <input type="checkbox" id="use_native_window" {% if config.USE_NATIVE_WINDOW %}checked{% endif %}>
             <label for="use_native_window">使用原生窗口（否则使用浏览器）</label>
         </div>
+
+        <div class="checkbox-group">
+            <input type="checkbox" id="start_minimized" {% if config.START_MINIMIZED %}checked{% endif %}>
+            <label for="start_minimized">启动后驻留托盘（不弹出界面，双击托盘图标打开）</label>
+        </div>
     </div>
 
     <!-- 模块配置 -->
@@ -436,7 +441,9 @@
                 window_height: parseInt(document.getElementById('window_height').value),
                 headless: document.getElementById('headless').checked,
                 tray_enabled: document.getElementById('tray_enabled').checked,
-                use_native_window: document.getElementById('use_native_window').checked
+                use_native_window: document.getElementById('use_native_window').checked,
+                start_minimized: document.getElementById('start_minimized').checked,
+                auto_open_browser: !document.getElementById('start_minimized').checked
             };
 
             // 验证配置
@@ -468,7 +475,20 @@
                 throw new Error(result.error || '保存模块配置失败');
             }
 
-            showMessage('配置保存成功！部分配置需要重启应用才能生效。', 'success');
+            // 保存应用基础配置（此前遗漏：收集了 appConfig 却从未提交，导致设置页保存无效）
+            const appResponse = await fetch('/api/settings/app', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(appConfig)
+            });
+            const appResult = await appResponse.json().catch(() => ({}));
+            if (!appResponse.ok || appResult.success === false) {
+                throw new Error(appResult.error || '保存应用配置失败');
+            }
+
+            showMessage(appResult.message || '配置保存成功！', 'success');
             
             // 延迟恢复按钮状态
             setTimeout(() => {

@@ -68,6 +68,8 @@ class ConfigManager:
             'window_resizable': C.WINDOW_RESIZABLE,
             'tray_enabled': C.TRAY_ENABLED,
             'use_native_window': C.USE_NATIVE_WINDOW,
+            'auto_open_browser': C.AUTO_OPEN_BROWSER,
+            'start_minimized': C.START_MINIMIZED,
             'log_level': C.LOG_LEVEL,
             'enable_devtools': C.ENABLE_DEVTOOLS,
             'browser_lazy_init': C.BROWSER_LAZY_INIT,
@@ -133,20 +135,24 @@ class ConfigManager:
         applied = {}
         need_restart = {}
         
-        # 需要重启的配置
-        restart_required = ['port', 'host']
+        # 只在启动流程里生效的配置：写盘 + 更新内存，但提示需重启才真正生效
+        restart_required = ['port', 'host', 'use_native_window', 'auto_open_browser', 'start_minimized', 'tray_enabled']
+        # host/port 连内存都不改（改了会让就绪检测和 app.run 用错端口）
+        memory_skip = ['port', 'host']
         
         for key, value in config.items():
-            if key in restart_required:
-                # 这些配置需要重启才能生效
+            is_restart_only = key in restart_required
+            if key in memory_skip:
                 need_restart[key] = value
-            else:
-                # 可以热重载的配置
-                try:
-                    self._apply_single_config(key, value)
+                continue
+            try:
+                self._apply_single_config(key, value)
+                if is_restart_only:
+                    need_restart[key] = value
+                else:
                     applied[key] = value
-                except Exception as e:
-                    print(f"[ConfigManager] 应用配置 {key} 失败: {e}")
+            except Exception as e:
+                print(f"[ConfigManager] 应用配置 {key} 失败: {e}")
         
         return {
             'applied': applied,
@@ -180,6 +186,10 @@ class ConfigManager:
             C.TRAY_ENABLED = bool(value)
         elif key == 'use_native_window':
             C.USE_NATIVE_WINDOW = bool(value)
+        elif key == 'auto_open_browser':
+            C.AUTO_OPEN_BROWSER = bool(value)
+        elif key == 'start_minimized':
+            C.START_MINIMIZED = bool(value)
         elif key == 'log_level':
             C.LOG_LEVEL = str(value)
         elif key == 'enable_devtools':

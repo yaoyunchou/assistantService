@@ -33,10 +33,30 @@ _kernel32 = ctypes.windll.kernel32
 def _find_and_activate_window(title: str) -> bool:
     """通过窗口标题查找已有窗口并激活到前台。"""
     hwnd = _user32.FindWindowW(None, title)
+    try:
+        from utils.logger import get_logger
+        _log = get_logger('SingleInstance')
+    except Exception:
+        _log = None
+
+    def _dbg(msg):
+        # exe 是 console=False，print 会被丢弃，必须写日志
+        if _log:
+            try:
+                _log.info(msg)
+                return
+            except Exception:
+                pass
+
+    _dbg(f"查找已有窗口 title={title!r} hwnd={hwnd}")
     if not hwnd:
         return False
 
-    if _user32.IsIconic(hwnd):
+    iconic = bool(_user32.IsIconic(hwnd))
+    visible = bool(_user32.IsWindowVisible(hwnd))
+    _dbg(f"已有窗口 hwnd={hwnd} iconic={iconic} visible={visible}")
+
+    if iconic:
         _user32.ShowWindow(hwnd, _SW_RESTORE)
 
     _user32.ShowWindow(hwnd, _SW_SHOW)

@@ -19,10 +19,25 @@ bp = Blueprint('health', __name__)
 })
 def health_check():
     """健康检查接口"""
+    # 暴露原生窗口状态：排查「托盘点开却在浏览器打开」时一眼定位
+    window_state = {'native_window_created': None, 'native_window_visible': None}
+    try:
+        import sys as _sys
+        _main = _sys.modules.get('__main__')
+        if _main is not None and hasattr(_main, '_window_created'):
+            window_state['native_window_created'] = bool(getattr(_main, '_window_created', False))
+            _win = getattr(_main, 'webview_window', None)
+            window_state['native_window_visible'] = bool(_win is not None)
+    except Exception:
+        pass
+
     return jsonify({
         'status': 'ok',
         'service': Config.APP_NAME,
-        'startup_enabled': is_startup_enabled()
+        'startup_enabled': is_startup_enabled(),
+        'use_native_window': bool(getattr(Config, 'USE_NATIVE_WINDOW', False)),
+        'start_minimized': bool(getattr(Config, 'START_MINIMIZED', False)),
+        **window_state,
     }), 200
 
 

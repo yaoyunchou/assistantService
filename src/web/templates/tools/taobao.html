@@ -147,7 +147,8 @@
         return fetch('/api/settings/headless', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ headless: false }),
+            // persist: false —— 只临时弹窗，不覆盖用户在设置里选的「后台运行」
+            body: JSON.stringify({ headless: false, persist: false }),
         })
         .then(function(r) { return r.json(); })
         .then(function(d) {

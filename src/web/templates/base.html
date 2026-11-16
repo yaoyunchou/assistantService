@@ -16,12 +16,12 @@
             <div class="sidebar-header">
                 <h1>{{ config.APP_NAME }}</h1>
                 <p class="version">v{{ config.APP_VERSION }}{% if config.APP_ENV == 'development' %} <span style="background:#f39c12;color:#fff;padding:1px 6px;border-radius:3px;font-size:10px;margin-left:4px;">DEV</span>{% endif %}</p>
-                <div class="sidebar-headless-toggle" title="开 = 浏览器后台运行（不弹窗）；关 = 显示浏览器窗口（调试用）。改后立即生效，正在跑的任务结束后切换。">
+                <div class="sidebar-headless-toggle" title="控制「自动化浏览器」是否弹窗（不是本程序的窗口）。开 = 浏览器后台跑不弹窗；关 = 弹 Chromium 窗口方便扫码/调试。">
                     <label class="hl-switch">
                         <input type="checkbox" id="sidebar-headless-cb" {% if config.HEADLESS %}checked{% endif %}>
                         <span class="hl-slider"></span>
                     </label>
-                    <span class="hl-label" id="sidebar-headless-label">{{ '后台运行' if config.HEADLESS else '显示窗口' }}</span>
+                    <span class="hl-label" id="sidebar-headless-label">{{ '自动化浏览器：后台' if config.HEADLESS else '自动化浏览器：弹窗' }}</span>
                 </div>
             </div>
             <style>
@@ -68,7 +68,7 @@
                             });
                             const d = await r.json();
                             if (!d.success) throw new Error(d.error || '切换失败');
-                            label.textContent = target ? '后台运行' : '显示窗口';
+                            label.textContent = target ? '自动化浏览器：后台' : '自动化浏览器：弹窗';
                             if (d.message) console.log('[headless]', d.message);
                         } catch (e) {
                             cb.checked = !target;

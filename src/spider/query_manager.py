@@ -320,20 +320,29 @@ class BrowserPool:
 
     # ─── 关闭与状态 ────────────────────────────────────────────
 
-    def ensure_visible(self, *, timeout: float = 25.0) -> dict:
+    def ensure_visible(self, *, timeout: float = 25.0, persist: bool = False) -> dict:
         """
-        强制使用可见浏览器窗口（淘宝登录等场景）。
-        若当前为 headless，会切换为 False、持久化配置并软重启 context。
+        强制使用可见浏览器窗口（淘宝/闲鱼/拼多多扫码登录等场景）。
+
+        若当前为 headless，会切换为 False 并软重启 context。
+
+        Args:
+            persist: 是否把 headless=False 写进 app_config.toml。
+                **默认 False**：临时弹窗不应该覆盖用户在设置里选的「后台运行」，
+                否则打开一次淘宝/闲鱼页面就会把偏好改回「显示窗口」。
         """
         was_headless = self.headless
         self.headless = False
         try:
-            from config import Config
-            Config.HEADLESS = False
-            from utils.config_manager import get_config_manager
-            get_config_manager().save_config({'headless': False})
+            # 只改运行态（pool.headless），不改 Config.HEADLESS：
+            # Config.HEADLESS 代表用户在设置里选的持久偏好，临时弹窗不应污染它
+            if persist:
+                from config import Config
+                Config.HEADLESS = False
+                from utils.config_manager import get_config_manager
+                get_config_manager().save_config({'headless': False})
         except Exception as e:
-            print(f"[BrowserPool] 保存 headless=False 失败: {e}")
+            print(f"[BrowserPool] 切换可见模式失败: {e}")
 
         restarted = False
         if was_headless:

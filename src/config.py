@@ -81,7 +81,8 @@ class Config:
     # Web界面配置
     APP_NAME = '如意助手'
     APP_VERSION = '2.0.3'
-    AUTO_OPEN_BROWSER = True  # 启动时自动打开浏览器（已废弃，使用 USE_NATIVE_WINDOW）
+    AUTO_OPEN_BROWSER = True  # 启动时是否显示界面（False = 只跑后端，不弹任何界面）
+    START_MINIMIZED = False   # 启动后驻留托盘：原生窗口以隐藏方式创建，不弹到前台
     USE_NATIVE_WINDOW = True  # 使用原生窗口（True）还是浏览器（False）
     
     # 原生窗口配置
@@ -115,6 +116,24 @@ class Config:
     # 状态文件将保存在用户数据目录，避免权限问题
     PINDUODUO_STATUS_PATH = None  # None表示使用默认的用户数据目录
     PINDUODUO_TARGET_URL = 'https://mms.pinduoduo.com/home'
+    # 商家后台账号登录（mms 登录页「账号登录」）。密码只从环境变量读取，不写进页面和日志。
+    PINDUODUO_USERNAME = (os.getenv('PINDUODUO_USERNAME') or '').strip()
+    PINDUODUO_PASSWORD = (os.getenv('PINDUODUO_PASSWORD') or '').strip()
+    # 账号密码登录节流：同一自然日最多提交密码登录 N 次，0 表示不限制。
+    # 拼多多会把短时间内多次密码登录判定为异常登录并风控，默认每日 1 次。
+    _pdd_login_max = (os.getenv('PDD_ACCOUNT_LOGIN_MAX_PER_DAY') or '1').strip()
+    try:
+        PDD_ACCOUNT_LOGIN_MAX_PER_DAY = max(0, int(_pdd_login_max))
+    except ValueError:
+        PDD_ACCOUNT_LOGIN_MAX_PER_DAY = 1
+    # 两次密码登录之间的最小间隔（秒），默认 6 小时，避免“今日首次”被反复重置时连击
+    _pdd_login_gap = (os.getenv('PDD_ACCOUNT_LOGIN_MIN_GAP_SECONDS') or '21600').strip()
+    try:
+        PDD_ACCOUNT_LOGIN_MIN_GAP_SECONDS = max(0, int(_pdd_login_gap))
+    except ValueError:
+        PDD_ACCOUNT_LOGIN_MIN_GAP_SECONDS = 21600
+    # 密码登录审计日志（append-only JSONL），None 表示用默认用户数据目录
+    PDD_LOGIN_AUDIT_PATH = (os.getenv('PDD_LOGIN_AUDIT_PATH') or '').strip() or None
     # 复用拼多多桌面客户端（PddWebWorkbench / 内嵌 Chromium）的登录态 Cookie
     # 桌面端登录 ERP 后，助手会自动把对应 profile 的会话 cookie 注入 Playwright，
     # 从而跳过扫码。需在与桌面端相同的 Windows 用户下运行（DPAPI 解密）。
@@ -304,11 +323,11 @@ class Config:
     PINDUODUO_GOODS_SYNC_THRESHOLD_BY_CATEGORY = (
         os.getenv('PINDUODUO_GOODS_SYNC_THRESHOLD_BY_CATEGORY') or ''
     ).strip()
-    # 店铺商品导出 xlsx 路径（相对项目根或绝对路径）；留空则从「最新导出」目录自动挑
-    PINDUODUO_GOODS_EXPORT_XLSX = (os.getenv('PINDUODUO_GOODS_EXPORT_XLSX') or '').strip()
-    PINDUODUO_GOODS_EXPORT_DIR = (
-        os.getenv('PINDUODUO_GOODS_EXPORT_DIR') or 'docs/拼多多商品数据'
-    ).strip()
+    # 店铺商品数据来源：实时调 ERP 接口（覆盖账号下全部店铺）。
+    # 早期版本读「商品管理 → 导出」的 xlsx，需人工导出且按登录店铺隔离，已废弃。
+    PINDUODUO_GOODS_SNAPSHOT_PAGE_SIZE = int(
+        os.getenv('PINDUODUO_GOODS_SNAPSHOT_PAGE_SIZE') or '500'
+    )
     # 白名单店铺（逗号分隔，留空=全部）。第一期建议只放已建映射的店
     PINDUODUO_GOODS_SYNC_ALLOWED_SHOPS = os.getenv('PINDUODUO_GOODS_SYNC_ALLOWED_SHOPS') or ''
     # 近期有订单则禁止自动下架（天）；0 = 关闭该校验
@@ -442,6 +461,11 @@ def _load_config_from_file():
                 Config.TRAY_ENABLED = bool(saved_config['tray_enabled'])
             if 'use_native_window' in saved_config:
                 Config.USE_NATIVE_WINDOW = bool(saved_config['use_native_window'])
+            if 'start_minimized' in saved_config:
+                Config.START_MINIMIZED = bool(saved_config['start_minimized'])
+            # auto_open_browser=False 等价于「启动后只驻留托盘、不弹界面」
+            if 'auto_open_browser' in saved_config:
+                Config.AUTO_OPEN_BROWSER = bool(saved_config['auto_open_browser'])
             if 'log_level' in saved_config:
                 Config.LOG_LEVEL = str(saved_config['log_level'])
             if 'browser_lazy_init' in saved_config:
