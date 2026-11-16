@@ -44,6 +44,7 @@ docs/
 | [architecture/文档与测试体系规划.md](architecture/文档与测试体系规划.md) | 文档/测试整理方案 |
 | [testing/README.md](testing/README.md) | 如何运行 pytest |
 | [changelog/log.md](changelog/log.md) | 日常变更记录 |
+| [guides/GIT工作流.md](guides/GIT工作流.md) | ★ 分支模型、提交约定、哪些文件不该进版本库 |
 
 ## 业务模块文档
 

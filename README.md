@@ -566,6 +566,7 @@ python -m unittest spider.goofish.test_item_list -v
 
 详细开发指南请参考：
 - [开发指南.md](docs/guides/开发指南.md) - 完整开发技术文档
+- [GIT工作流.md](docs/guides/GIT工作流.md) - ★ 分支模型（main + feature/*）、提交约定、哪些文件不该进版本库
 - [配置说明.md](docs/配置说明.md) - 配置问题快速查找（系统托盘、开机自启动、打包配置）
 - [浏览器超时配置说明.md](docs/浏览器超时配置说明.md) - 浏览器操作超时控制详细说明
 
