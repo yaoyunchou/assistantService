@@ -70,9 +70,9 @@ def register_web_routes(app, tool_manager: ToolManager):
             extra['data_dir'] = str(TAOBAO_DATA_DIR)
             extra['summary_excel'] = SUMMARY_EXCEL_NAME
         elif tool_name == 'goofish':
-            from spider.goofish.config import GOOFISH_DATA_DIR, SUMMARY_EXCEL_NAME
-            extra['data_dir'] = str(GOOFISH_DATA_DIR)
-            extra['summary_excel'] = SUMMARY_EXCEL_NAME
+            from spider.goofish.config import GOOFISH_QUEUE_TABLE_ID
+            extra['queue_table_id'] = GOOFISH_QUEUE_TABLE_ID
+            extra['queue_table_name'] = '闲鱼商品收藏'
         return render_template(
             tool.get_template_name(),
             tool=tool_info,

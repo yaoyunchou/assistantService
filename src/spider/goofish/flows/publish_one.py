@@ -6,8 +6,8 @@ from typing import Any, Dict, Optional
 from playwright.sync_api import Page
 
 from spider.goofish.config import NAV_TIMEOUT_MS, PUBLISH_URL
-from spider.goofish.data.backfill import backfill_upload_result, build_item_url
-from spider.goofish.data.loader import ProductRecord
+from spider.goofish.data.feishu_backfill import backfill_upload_result, build_item_url
+from spider.goofish.data.models import ProductRecord
 from spider.goofish.login_gate import ensure_logged_in
 from spider.goofish.page_guard import (
     ensure_browser_window_default,
@@ -39,7 +39,7 @@ def publish_one(
 
     Args:
         stop_after: upload | fill | submit | None（调试用，在该步后停止）
-        do_backfill: 成功后写回 Excel
+        do_backfill: 成功后回写飞书表（上架状态/链接/时间/商品ID）
 
     Returns:
         成功 { ok: True, item_id, item_url, backfill, log_dir }
@@ -193,10 +193,10 @@ def publish_one(
         backfill_result = None
         if do_backfill:
             backfill_result = backfill_upload_result(
+                record_id=product.record_id,
                 title=product.title,
                 item_id=item_id,
                 item_url=item_url,
-                product_dir=product.product_dir,
             )
             steps.log('backfill', **(backfill_result or {}))
 

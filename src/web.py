@@ -61,22 +61,17 @@ shutdown_event = threading.Event()
 
 
 def _warn_optional_data_dirs() -> None:
-    """非 Windows 上提示配置淘宝/闲鱼数据目录。"""
+    """非 Windows 上提示配置淘宝数据目录；闲鱼已改飞书表，不再需要本地目录。"""
     if sys.platform == 'win32':
         return
     try:
         from spider.taobao.config import TAOBAO_DATA_DIR
-        from spider.goofish.config import GOOFISH_DATA_DIR
     except Exception:
         return
-    for name, path in (
-        ('TAOBAO_DATA_DIR', TAOBAO_DATA_DIR),
-        ('GOOFISH_DATA_DIR', GOOFISH_DATA_DIR),
-    ):
-        if not str(path):
-            logger.warning('%s 未配置，淘宝/闲鱼模块可能不可用', name)
-        elif not path.exists():
-            logger.warning('%s 指向的目录不存在: %s', name, path)
+    if not str(TAOBAO_DATA_DIR):
+        logger.warning('TAOBAO_DATA_DIR 未配置，淘宝模块可能不可用')
+    elif not TAOBAO_DATA_DIR.exists():
+        logger.warning('TAOBAO_DATA_DIR 指向的目录不存在: %s', TAOBAO_DATA_DIR)
 
 
 def wait_for_server_ready(timeout=60, check_interval=0.5):

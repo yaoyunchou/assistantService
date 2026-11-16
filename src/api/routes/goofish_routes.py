@@ -137,25 +137,34 @@ def goofish_open_items():
 @bp.route('/pending', methods=['GET'])
 @swag_from({
     'tags': ['闲鱼'],
-    'summary': '本地待发布商品队列（有图且上架链接为空）',
+    'summary': '待发布队列（飞书「闲鱼商品收藏」表中「上架状态 = 待上架」）',
+    'parameters': [
+        {'in': 'query', 'name': 'status', 'type': 'string',
+         'description': '按状态过滤，默认只返回「待上架」；传 all 返回全部'},
+    ],
     'responses': {200: {'description': '列表'}},
 })
 def goofish_pending():
-    """读 Excel 汇总表，不需要浏览器"""
+    """读飞书表，不需要浏览器。"""
     try:
-        from spider.goofish.client import GoofishClient
-        items = GoofishClient().list_pending()
-        return jsonify({'ok': True, 'count': len(items), 'items': items}), 200
-    except FileNotFoundError as e:
+        from spider.goofish.data.feishu_queue import (
+            STATUS_PENDING,
+            list_queue_summary,
+        )
+
+        want = (request.args.get('status') or STATUS_PENDING).strip()
+        rows = list_queue_summary()
+        if want and want.lower() != 'all':
+            rows = [r for r in rows if (r.get('status') or '').strip() == want]
+        return jsonify({'ok': True, 'count': len(rows), 'items': rows}), 200
+    except Exception as e:
+        logger.error('[pending] 异常: %s', e, exc_info=True)
         return jsonify({
             'ok': False,
             'items': [],
             'count': 0,
-            'error': f'{e}。请先在数据目录创建汇总表',
+            'error': f'读取飞书待发布队列失败: {e}',
         }), 200
-    except Exception as e:
-        logger.error('[pending] 异常: %s', e, exc_info=True)
-        return jsonify({'ok': False, 'error': str(e)}), 500
 
 
 def _run_publish(mode: str):
@@ -251,9 +260,9 @@ def goofish_publish_next():
         'name': 'body',
         'schema': {
             'type': 'object',
-            'required': ['title'],
             'properties': {
-                'title': {'type': 'string'},
+                'record_id': {'type': 'string', 'description': '飞书记录主键（优先）'},
+                'title': {'type': 'string', 'description': '商品标题（无 record_id 时按标题定位）'},
                 'item_id': {'type': 'string'},
                 'item_url': {'type': 'string'},
             },
@@ -266,18 +275,41 @@ def goofish_mark_uploaded():
     try:
         body = request.get_json(silent=True) or {}
         title = (body.get('title') or '').strip()
+        record_id = (body.get('record_id') or '').strip()
         item_id = (body.get('item_id') or '').strip()
         item_url = (body.get('item_url') or '').strip()
-        if not title:
-            return jsonify({'ok': False, 'error': '缺少 title'}), 400
+        if not record_id and not title:
+            return jsonify({'ok': False, 'error': '需提供 record_id 或 title'}), 400
         if not item_id and not item_url:
             return jsonify({'ok': False, 'error': '需提供 item_id 或 item_url'}), 400
 
-        from spider.goofish.data.backfill import backfill_upload_result
-        result = backfill_upload_result(title=title, item_id=item_id, item_url=item_url)
+        from spider.goofish.data.feishu_backfill import backfill_upload_result
+        result = backfill_upload_result(
+            record_id=record_id,
+            title=title,
+            item_id=item_id,
+            item_url=item_url,
+        )
         return jsonify(result), 200
     except Exception as e:
         logger.error('[mark-uploaded] 异常: %s', e, exc_info=True)
+        return jsonify({'ok': False, 'error': str(e)}), 500
+
+
+@bp.route('/queue/fields', methods=['POST'])
+@swag_from({
+    'tags': ['闲鱼'],
+    'summary': '补齐回写字段（上架链接/上架时间/闲鱼商品ID），已存在则跳过',
+    'responses': {200: {'description': '各字段是否可用'}},
+})
+def goofish_queue_ensure_fields():
+    """首次使用或换表后调用，自动补建回写字段。"""
+    try:
+        from spider.goofish.data.feishu_backfill import ensure_backfill_fields
+        result = ensure_backfill_fields()
+        return jsonify({'ok': all(result.values()), 'fields': result}), 200
+    except Exception as e:
+        logger.error('[queue/fields] 异常: %s', e, exc_info=True)
         return jsonify({'ok': False, 'error': str(e)}), 500
 
 

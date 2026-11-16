@@ -773,6 +773,47 @@ class FeishuTableClient:
             logger.error(f"示例：tables = client.list_tables(); print(tables)")
             return None
     
+    def create_field(
+        self,
+        field_name: str,
+        field_type: int = 1,
+        *,
+        property: Optional[Dict[str, Any]] = None,
+        app_token: Optional[str] = None,
+        table_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """新增字段（表结构变更）。
+
+        Args:
+            field_name: 字段名
+            field_type: 飞书字段类型（1=文本，2=数字，3=单选，5=日期，15=URL…）
+            property: 字段属性，如单选选项 ``{"options": [{"name": "待上架"}]}``
+            app_token / table_id: 缺省取实例属性
+
+        Returns:
+            新字段信息；已存在同名字段时返回已有字段；失败返回 None
+        """
+        app_token, table_id = self._get_app_token_and_table_id(app_token, table_id)
+        existing = self.list_fields(app_token, table_id) or []
+        for f in existing:
+            if (f.get('field_name') or '').strip() == field_name.strip():
+                logger.info('字段已存在，跳过创建: %s', field_name)
+                return f
+
+        url = f"{self.BASE_URL}/bitable/v1/apps/{app_token}/tables/{table_id}/fields"
+        payload: Dict[str, Any] = {'field_name': field_name, 'type': field_type}
+        if property:
+            payload['property'] = property
+
+        logger.info('正在新增字段: %s (type=%s)', field_name, field_type)
+        result = self._make_request('POST', url, data=payload)
+        if result:
+            field = result.get('field') or {}
+            logger.info('字段创建成功: %s', field.get('field_name') or field_name)
+            return field
+        logger.error('字段创建失败: %s', field_name)
+        return None
+
     def get_table_schema(self, app_token: Optional[str] = None, table_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """
         获取数据表的完整结构信息（表信息 + 字段列表）

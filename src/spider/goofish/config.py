@@ -6,18 +6,22 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
 from utils.path_helper import get_safe_data_path
 
-# ── 数据目录（总表 + 单品目录）；Mac 等需通过 .env 设置 GOOFISH_DATA_DIR ──
-_DEFAULT_GOOFISH_DATA_DIR = (
-    r'C:\Users\yao\Desktop\work\电商数据\闲鱼' if sys.platform == 'win32' else ''
-)
-GOOFISH_DATA_DIR = Path(os.getenv('GOOFISH_DATA_DIR') or _DEFAULT_GOOFISH_DATA_DIR)
-SUMMARY_EXCEL_NAME = '闲鱼商品汇总.xlsx'
-PRODUCT_EXCEL_NAME = '商品信息.xlsx'
+# ── 待发布队列：飞书多维表格（不再读本地 Excel）───────────────
+# 队列 = Base 里的「闲鱼商品收藏」表：采集端写、发布端读、上架结果写回同一行。
+# 历史：初版读本地 `闲鱼商品汇总.xlsx`，缺文件就整页报错，且与飞书两套数据，
+# 2026-11-08 弃用，删除了 loader/backfill 的 openpyxl 依赖。
+GOOFISH_QUEUE_APP_TOKEN = (
+    os.getenv('GOOFISH_QUEUE_APP_TOKEN') or 'MBcjbD0BhanE0EsQekzcGrjSnqb'
+).strip()
+GOOFISH_QUEUE_TABLE_ID = (
+    os.getenv('GOOFISH_QUEUE_TABLE_ID') or 'tblvYu6ajF6zwyED'
+).strip()
+# 飞书附件下载到本地的缓存根目录（发布时 Playwright 需要真实文件路径）
+GOOFISH_IMAGE_CACHE_DIR = get_safe_data_path('cache/goofish_images')
 
 # ── 站点 URL ────────────────────────────────────────────────
 SITE_PARAM = 'site=COMMONPRO'

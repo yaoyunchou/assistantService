@@ -8,7 +8,7 @@
     browser_visible.py  操作前切可见窗口并打开后台
     api_probe.py     运行时接口探测（补全登录后才可见的接口）
     item_list.py     在线商品列表（mtop 直调 + DOM 兜底）
-    data/            Excel 队列加载与回填
+    data/            飞书队列加载与回填（models / feishu_queue / feishu_backfill）
     flows/           发布与管理编排
     pages/           Page Object
 
@@ -20,7 +20,7 @@ __all__ = ['GoofishClient']
 
 
 def __getattr__(name: str):
-    # 懒加载，避免导入本包就拉起 playwright / openpyxl
+    # 懒加载，避免导入本包就拉起 playwright
     if name == 'GoofishClient':
         from spider.goofish.client import GoofishClient
         return GoofishClient

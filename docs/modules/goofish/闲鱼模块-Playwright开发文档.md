@@ -34,7 +34,7 @@ src/spider/goofish/
 ├── item_list.py           在线列表（mtop 直调 → 自动识别 → DOM 兜底）
 ├── step_logger.py         jsonl + 截图（logs/goofish-pw/）
 ├── test_item_list.py      离线 fixture 测试
-├── data/{loader,backfill}.py   Excel 队列与回填
+├── data/{models,feishu_queue,feishu_backfill}.py   飞书队列与回填
 ├── flows/{publish_one,manage_items}.py
 ├── pages/publish_page.py
 └── scripts/
@@ -157,23 +157,28 @@ if not gate.get('ok'):
 
 ---
 
-## 7. Excel 队列约定
+## 7. 待发布队列（飞书多维表格）
 
-数据目录：`C:\Users\yao\Desktop\work\电商数据\闲鱼`，汇总表 `闲鱼商品汇总.xlsx`。
+**数据源**：Base `MBcjbD0BhanE0EsQekzcGrjSnqb` 的「闲鱼商品收藏」表（`tblvYu6ajF6zwyED`），
+可用 `GOOFISH_QUEUE_APP_TOKEN` / `GOOFISH_QUEUE_TABLE_ID` 覆盖。
 
-列头：
+> 2026-11-08 起弃用本地 Excel：原 `闲鱼商品汇总.xlsx` 需人工维护，
+> 且与飞书采集结果两套数据，缺文件时 `/api/goofish/pending` 直接报
+> 「未找到汇总 Excel」。现在单一数据源就是飞书表。
 
+列头（读）：
 ```
-商品标题 | 想卖价 | 原价 | 成色 | 分类 | 是否包邮 | 发货地 | 图片数
-本地目录 | 商品URL | 采集时间 | 上架时间 | 上架链接 | 闲鱼商品ID | 状态
+商品标题 | 价格 | 包邮 | 成色 | 类目 | 商品描述 | 商品链接 | 图片
+上架状态 | 上架链接 | 上架时间 | 闲鱼商品ID
 ```
 
-- **待发布**：`上架链接` 为空，且本地 `images/` 有图
-- **已发布**：`上架链接` + `闲鱼商品ID` 已回填
-- 单品目录：`{标题}/商品信息.xlsx`（`基本信息` sheet 为键值表）+ `images/`
-- 描述也可放 `{标题}/描述.txt`
-- 缺列自动回落到 `config.py` 的缺省值（成色默认「全新」、默认包邮），便于表结构逐步补全
-- 回填用 openpyxl **只写目标单元格**，不整表重建，避免丢用户的格式与公式
+- **待发布**：`上架状态 == 待上架`
+- **已发布**：回写后 `上架状态 = 已上架` + 链接/时间/商品ID
+- **已跳过**：`上架状态 = 已跳过`，不再进队列
+- **图片**：飞书附件，发布前下载到 `cache/goofish_images/{record_id}/`（已存在则复用）
+- 上架链接/时间/商品ID 三个字段缺失时，`POST /api/goofish/queue/fields` 自动补建
+
+字段名常量集中在 `data/feishu_queue.py` 的 `FIELD_*`，改表头只改那里。
 
 ---
 
@@ -182,7 +187,7 @@ if not gate.get('ok'):
 ```
 校验必填 → 登录门禁 → goto 发布页 → 定位业务 frame
   → 关引导弹层 → 上传图片 → 填标题/描述 → 填价格 → 选成色/分类/包邮/发货地
-  → 提交 → 解析商品 ID → 回填 Excel
+  → 提交 → 解析商品 ID → 回写飞书表（上架状态/链接/时间/商品ID）
 ```
 
 `stop_after` 调试断点：`upload` / `fill` / `submit` / `None`。
@@ -206,10 +211,11 @@ if not gate.get('ok'):
 | GET | `/api/goofish/login-status` | 登录态（mtop 探针） |
 | POST | `/api/goofish/open-publish` | 打开发布页（可见窗口） |
 | POST | `/api/goofish/open-items` | 打开商品列表页 |
-| GET | `/api/goofish/pending` | 本地待发布队列（不需浏览器） |
+| GET | `/api/goofish/pending` | 飞书待发布队列（不需浏览器，`?status=all` 返回全部） |
 | POST | `/api/goofish/publish` | 按 `keyword` / `title` 发布单条 |
 | POST | `/api/goofish/publish-next` | 发布队列第一条 |
-| POST | `/api/goofish/mark-uploaded` | 手动回填上架信息 |
+| POST | `/api/goofish/mark-uploaded` | 手动回填上架信息（`record_id` 优先） |
+| POST | `/api/goofish/queue/fields` | 补齐回写字段（上架链接/时间/商品ID） |
 | POST | `/api/goofish/probe` | 探测真实 mtop 接口 |
 | GET | `/api/goofish/items` | 在线商品列表 |
 | POST | `/api/goofish/items/<id>/online` | 上架 |

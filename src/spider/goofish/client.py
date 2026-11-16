@@ -8,12 +8,13 @@ from typing import Any, Dict, List, Optional
 
 from playwright.sync_api import Page
 
-from spider.goofish.data.loader import (
-    ProductRecord,
+from spider.goofish.data.feishu_queue import (
     load_pending_products,
     load_product_by_keyword,
     load_product_by_title,
+    list_queue_summary,
 )
+from spider.goofish.data.models import ProductRecord
 from spider.goofish.flows.publish_one import publish_one
 from spider.goofish.login_gate import ensure_logged_in
 from utils.logger import get_logger
@@ -30,9 +31,14 @@ class GoofishClient:
     def set_page(self, page: Page) -> None:
         self.page = page
 
-    # ── 本地队列 ────────────────────────────────────────────
-    def list_pending(self) -> List[Dict[str, Any]]:
-        return [p.to_dict() for p in load_pending_products()]
+    # ── 本地队列（飞书表）────────────────────────────────────
+    def list_pending(self, *, with_images: bool = False) -> List[Dict[str, Any]]:
+        """待发布队列预览（不下载图片，纯列表）。"""
+        return list_queue_summary()
+
+    def list_pending_products(self) -> List[ProductRecord]:
+        """待发布商品（含已下载到本地的图片），供发布流程使用。"""
+        return load_pending_products()
 
     # ── 登录 ────────────────────────────────────────────────
     def check_login(self, *, wait_login_timeout_sec: int = 0) -> Dict[str, Any]:
@@ -74,7 +80,7 @@ class GoofishClient:
     def publish_next_pending(self, **kwargs: Any) -> Dict[str, Any]:
         pending = load_pending_products()
         if not pending:
-            return {'ok': False, 'error': '没有待发布商品（需有图且上架链接为空）'}
+            return {'ok': False, 'error': '没有待发布商品（飞书表中「上架状态 = 待上架」且有图）'}
         return self.publish_product(pending[0], **kwargs)
 
     # ── 在线商品管理 ────────────────────────────────────────

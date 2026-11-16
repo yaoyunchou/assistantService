@@ -4,6 +4,7 @@
 |------|----------|--------|
 | 拼多多 ERP | `src/spider/pinduoduo/` | [pinduoduo/pinduoduo-erp-remote-api.md](pinduoduo/pinduoduo-erp-remote-api.md) |
 | 拼多多 ERP 能力地图（实测） | `src/spider/pinduoduo/` | [pinduoduo/拼多多ERP-能力地图.md](pinduoduo/拼多多ERP-能力地图.md) |
+| 拼多多 ERP 待发货页逆向 | `src/spider/pinduoduo/` | [pinduoduo/拼多多ERP-待发货页逆向分析.md](pinduoduo/拼多多ERP-待发货页逆向分析.md) |
 | 闲鱼 | `src/spider/goofish/` | [goofish/闲鱼模块-Playwright开发文档.md](goofish/闲鱼模块-Playwright开发文档.md) |
 | 淘宝 | `src/spider/taobao/` | [taobao/淘宝商品上传-Playwright开发文档.md](taobao/淘宝商品上传-Playwright开发文档.md) |
 | 1688 | `src/spider/order_1688/` | [order-1688/1688-order-list-extract.md](order-1688/1688-order-list-extract.md) |

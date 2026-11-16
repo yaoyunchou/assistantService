@@ -50,7 +50,8 @@
 <div class="card">
     <h2 class="card-title">{{ tool.display_name }}</h2>
     <p class="card-desc">
-        数据目录：<code>{{ data_dir or '未配置（请设置 GOOFISH_DATA_DIR）' }}</code>（汇总表 <code>{{ summary_excel or '闲鱼商品汇总.xlsx' }}</code>）。<br>
+        待发布队列：飞书多维表格「<strong>{{ queue_table_name or '闲鱼商品收藏' }}</strong>」
+        （`上架状态 = 待上架` 的记录；图片自动从飞书附件下载到本地缓存，不依赖本地 Excel）。<br>
         登录与发布在<strong>独立 Chromium 窗口</strong>中进行，与拼多多/淘宝共用同一浏览器进程，
         点击操作后会<strong>自动跳转到闲鱼后台</strong>。<br>
         <strong>重要</strong>：必须在如意助手弹出的 <strong>Chromium 窗口</strong>里登录，日常 Chrome 已登录不算数。
@@ -146,7 +147,8 @@
         return fetch('/api/settings/headless', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ headless: false }),
+            // persist: false —— 只临时弹窗，不覆盖用户在设置里选的「后台运行」
+            body: JSON.stringify({ headless: false, persist: false }),
         })
         .then(function(r) { return r.json(); })
         .then(function(d) {
