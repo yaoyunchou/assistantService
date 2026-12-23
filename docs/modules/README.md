@@ -14,6 +14,7 @@
 | 浏览器池 | `src/utils/browser_pool.py` | [browser-pool/浏览器池调用规范.md](browser-pool/浏览器池调用规范.md) |
 | 定时任务 | `src/scheduler/` | [scheduler/定时任务对接说明.md](scheduler/定时任务对接说明.md) |
 | AI | `src/ai/` | [ai/AI接口调用规范.md](ai/AI接口调用规范.md) |
+| 局域网 MCP | `src/ai/mcp/` | [mcp/局域网MCP.md](mcp/局域网MCP.md) |
 | WebAuto 脚本 | `src/spider/*/scripts/` | [webauto-scripts/README.md](webauto-scripts/README.md) |
 
 旧路径（如 `docs/goofish/`）已留 stub 重定向，新文档请写入本目录。

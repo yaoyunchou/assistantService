@@ -40,8 +40,8 @@ openai>=1.0.0
 # Cursor SDK（可选依赖，已弃用；AI 统一走 Nest，见下方 NEST_*）
 # cursor-sdk>=0.1.0
 
-# AI 大脑模块：MCP 服务器协议（Playwright MCP stdio 服务器）
-mcp>=1.0.0
+# 局域网 MCP（MCPServer / Streamable HTTP）。页面内浏览器控制不走这条依赖的独立浏览器。
+mcp>=2.0.0
 
 # TOML 配置文件读写（Python 3.11+ 自带 tomllib 读取，但写入仍需 tomli-w）
 tomli>=2.0.0

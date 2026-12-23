@@ -18,6 +18,11 @@ from utils.assistant_http_invoke import execute_http_like_axios
 
 logger = get_logger('WebSocketClient')
 
+# Socket.IO 标准建连：先用 HTTPS 握手登记 assistantKey，再升级为 WebSocket。
+# 只把 websocket 放在第一位时，python-engineio 不会尝试后面的方式，升级一超时整次连接就失败。
+_SOCKETIO_TRANSPORTS = ('polling', 'websocket')
+_SOCKETIO_REQUEST_TIMEOUT = 20
+
 
 def normalize_socketio_path(path: Optional[str]) -> str:
     """
@@ -132,10 +137,12 @@ class WebSocketClientManager:
         self._sid: Optional[str] = None
         self._lock = threading.Lock()
         self._auto_reconnect = True
-        self._reconnect_interval = 5.0
+        # 握手失败或连接断开后，隔 10 分钟再连一次，直到连上或用户点「断开」
+        self._reconnect_interval = 600.0
         self._last_connect_err_log_wall: float = 0.0
         self._connect_err_suppressed: int = 0
         self._hinted_missing_assistant_key: bool = False
+        self._conn_gen = 0
 
     def get_status(self) -> Dict[str, Any]:
         """获取当前状态（线程安全）。"""
@@ -214,8 +221,14 @@ class WebSocketClientManager:
             logger.warning(f"获取配置失败: {e}")
             return {'success': False, 'error': str(e)}
 
-        self.disconnect()
+        # 只拆掉上一条连接。自动重连保持打开，直到用户点「断开」。
+        with self._lock:
+            self._conn_gen += 1
+            gen = self._conn_gen
+        self._stop_event.set()
+        self._close_socket()
         self._stop_event.clear()
+        self._auto_reconnect = True
         self._last_error = None
         with self._lock:
             self._connecting = True
@@ -230,12 +243,18 @@ class WebSocketClientManager:
         has_assistant_key = bool(ak)
 
         def run():
+            sio = None
             try:
                 import socketio
-                sio = socketio.Client(logger=False, engineio_logger=False)
+                sio = socketio.Client(
+                    logger=False,
+                    engineio_logger=False,
+                    request_timeout=_SOCKETIO_REQUEST_TIMEOUT,
+                )
 
                 @sio.event
                 def connect():
+                    self._last_error = None
                     with self._lock:
                         self._connected = True
                         self._connecting = False
@@ -337,37 +356,56 @@ class WebSocketClientManager:
 
                 self._sio = sio
                 logger.info(
-                    "Socket.IO 客户端正在连接: %s path=%s transports=websocket,polling",
+                    "Socket.IO 客户端正在连接: %s path=%s transports=%s",
                     _log_socket_url_for_log(url),
                     path_val,
+                    ','.join(_SOCKETIO_TRANSPORTS),
                 )
                 sio.connect(
                     url,
                     socketio_path=path_val,
-                    transports=['websocket', 'polling'],
-                    wait_timeout=10,
+                    transports=list(_SOCKETIO_TRANSPORTS),
+                    wait_timeout=_SOCKETIO_REQUEST_TIMEOUT,
                 )
+                # connect() 在握手成功后就会返回，读循环在后台。等到真正断开再退出本线程。
+                sio.wait()
             except Exception as e:
                 with self._lock:
                     self._connecting = False
                 self._last_error = str(e)
-                logger.exception("Socket.IO 连接异常")
+                now = time.monotonic()
+                if now - self._last_connect_err_log_wall >= 15.0:
+                    suppressed = self._connect_err_suppressed
+                    self._connect_err_suppressed = 0
+                    self._last_connect_err_log_wall = now
+                    extra = (
+                        f" （15s 内另有 {suppressed} 次同类失败已省略日志）"
+                        if suppressed else ""
+                    )
+                    logger.exception("Socket.IO 连接异常%s", extra)
+                else:
+                    self._connect_err_suppressed += 1
             finally:
-                self._sio = None
                 with self._lock:
-                    self._connected = False
-                    self._sid = None
-                # 自动重连
-                if self._auto_reconnect and not self._stop_event.is_set():
+                    if sio is not None and self._sio is sio:
+                        self._sio = None
+                        self._connected = False
+                        self._connecting = False
+                        self._sid = None
+                if self._should_keep_trying(gen):
                     try:
                         from config import Config
                         if Config.WS_CLIENT_ENABLED:
-                            logger.info(f"{self._reconnect_interval} 秒后尝试重连...")
-                            time.sleep(self._reconnect_interval)
-                            if not self._stop_event.is_set():
+                            wait_sec = self._reconnect_interval
+                            logger.info(
+                                "Socket.IO 未连接，%.0f 分钟后重新连接",
+                                wait_sec / 60.0,
+                            )
+                            time.sleep(wait_sec)
+                            if self._should_keep_trying(gen):
                                 self.connect()
                     except Exception:
-                        pass
+                        logger.debug("安排重连失败", exc_info=True)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
@@ -380,21 +418,35 @@ class WebSocketClientManager:
             'assistant_key_configured': bool(ak),
         }
 
-    def disconnect(self) -> Dict[str, Any]:
-        """断开连接并停止重连。"""
-        self._stop_event.set()
-        self._auto_reconnect = False
+    def _should_keep_trying(self, gen: int) -> bool:
+        """当前这次连接仍是最新一次，且用户没有点「断开」。"""
+        return (
+            self._auto_reconnect
+            and not self._stop_event.is_set()
+            and self._conn_gen == gen
+        )
+
+    def _close_socket(self) -> None:
+        """关掉当前 Socket.IO 客户端，不改变自动重连开关。"""
         sio = self._sio
+        self._sio = None
         if sio is not None:
             try:
                 sio.disconnect()
             except Exception as e:
                 logger.debug(f"断开 Socket.IO 时: {e}")
-            self._sio = None
         with self._lock:
             self._connected = False
             self._connecting = False
             self._sid = None
+
+    def disconnect(self) -> Dict[str, Any]:
+        """断开连接并停止重连。"""
+        self._auto_reconnect = False
+        self._stop_event.set()
+        with self._lock:
+            self._conn_gen += 1
+        self._close_socket()
         self._thread = None
         logger.info("Socket.IO 客户端已断开")
         return {'success': True}

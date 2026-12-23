@@ -315,5 +315,13 @@ def setup_app(app: Flask, browser_pool: Optional[BrowserPool], tool_manager: Too
     # 注册Web界面路由（稍后创建）
     from web.routes import register_web_routes
     register_web_routes(app, tool_manager)
-    
+
     print("[App] 路由注册完成")
+
+    try:
+        from ai.mcp.lan_server import start_lan_mcp
+        start_lan_mcp(app, browser_pool)
+    except Exception as exc:
+        from utils.logger import get_logger
+        get_logger("MCP").exception("局域网 MCP 启动失败: %s", exc)
+        print(f"[MCP] 启动失败: {exc}")

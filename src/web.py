@@ -167,6 +167,12 @@ def cleanup():
     logger.info("正在清理资源...")
 
     try:
+        from ai.mcp.lan_server import stop_lan_mcp
+        stop_lan_mcp()
+    except Exception as e:
+        logger.debug(f"关闭局域网 MCP 时: {e}")
+
+    try:
         from utils.websocket_client import get_websocket_client
         get_websocket_client().disconnect()
     except Exception as e:

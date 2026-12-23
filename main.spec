@@ -191,6 +191,8 @@ _pack_datas = [
     (str(src_dir / 'spider' / 'goofish' / 'scripts'), 'spider/goofish/scripts'),
     # playwright-stealth 运行时读取的 JS 资源文件（打包时必须包含，否则启动报 FileNotFoundError）
     (str(_playwright_stealth_js), 'playwright_stealth/js'),
+    # 局域网 MCP 给智能体的安装与使用说明
+    (str(src_dir / 'ai' / 'mcp' / 'guide.md'), 'ai/mcp'),
     # Web模板文件
     (str(src_dir / 'web' / 'templates'), 'web/templates'),
     # 静态资源文件
@@ -231,6 +233,15 @@ a = Analysis(
         'integrations',
         'integrations.nest_client',
         'httpx',
+        'mcp.server.mcpserver',
+        'mcp.server.mcpserver.server',
+        'mcp.server.streamable_http_manager',
+        'uvicorn',
+        'uvicorn.logging',
+        'uvicorn.loops',
+        'uvicorn.loops.auto',
+        'uvicorn.protocols.http.auto',
+        'uvicorn.lifespan.on',
     ],
     hookspath=[],
     hooksconfig={},

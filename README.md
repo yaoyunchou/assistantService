@@ -20,7 +20,8 @@
 - 📊 **资源监控** - 实时监控内存和CPU使用情况
 - 🎯 **系统托盘** - 支持系统托盘图标，最小化到后台运行
 - 🚀 **开机自启** - 支持开机自动启动
-- 📱 **API接口** - 提供完整的RESTful API接口
+- 📱 **API接口** - 提供完整的RESTful API接口（网页仍只监听本机 `127.0.0.1`）
+- 🧩 **局域网 MCP** - 默认 `http://<局域网IP>:8890/mcp`，不登录。Agent 用它操作现有爬虫浏览器，调用本应用接口（含订单列表，以及页面内的 `/escort/order/list`），并调用原 nest-cursor 的 Nest 云端订单工具（在线助手、已发货库、经 Nest 转发的审核/发货）。非局域网地址拒绝。智能体接入步骤见 [docs/modules/mcp/局域网MCP.md](docs/modules/mcp/局域网MCP.md)
 - 🔌 **Socket.IO 客户端** - 对接 `docs/websocket-api.md`，Socket.IO path 默认 `/socket.io/`、监听事件 `forward`，默认连 `localhost:8080`（`assistantKey` 默认 `erp-001`，可由配置与环境变量覆盖），Flask/`main` 与开发模式子进程启动后自动连接，支持管理页连接/断开与配置保存；远端可通过 `assistant_http` / `forward`（`type: assistant_http`）下发类 axios 请求并由本机回包 `assistant_http_response`（含 `messageId`），详见 `docs/socketio-assistant-http.md`；多台助手经 CMS Nest 时使用固定 **`assistantKey`**；拼多多 ERP 直连助手或经 Nest 的路径、JWT、握手、`timeout`、`assistant_http` JSON 等一并见 **`docs/pinduoduo-erp-remote-api.md`**
 - ⏰ **定时任务** - APScheduler，支持「拼多多 ERP 订单同步」「拼多多库存（飞书 ERP→库存/日志）」等类型；默认种子含每日 12:00 / 18:00 ERP 同步，执行后飞书私聊结果摘要
 - 📉 **库存主档→店铺下架（设计阶段）** - 飞书库存主档低于阈值时同步下架店铺商品；先建映射表再执行，附覆盖率诊断脚本 `scripts/goods_mapping_report.py`，见 [设计方案](docs/prd/拼多多库存同步与商品下架-设计方案.md)
@@ -55,7 +56,8 @@ assistantService/
 │   │   ├── client.py              #   LLM 客户端（OpenAI 兼容，AI_API_KEY）
 │   │   ├── agent.py               #   Cursor SDK Agent + 会话持久化
 │   │   └── mcp/
-│   │       └── playwright_server.py  # Playwright MCP stdio 服务器（7 工具）
+│   │       ├── playwright_server.py  # 旧：会另开无头浏览器，局域网服务不使用
+│   │       └── lan_server.py         # 局域网 MCP（复用 BrowserPool + 本应用接口）
 │   │
 │   ├── api/                       # HTTP API 层
 │   │   ├── routes/
@@ -189,10 +191,9 @@ assistantService/
 │   HTTP API 层             │   AI 大脑层                   │
 │   (api/routes/*)         │   (ai/)                      │
 │                          │   ├─ LLM 问答 (client.py)    │
-│                          │   ├─ Cursor SDK Agent         │
-│                          │   │  (agent.py + sessions)   │
-│                          │   └─ Playwright MCP Server   │
-│                          │      (mcp/playwright_server) │
+│                          │   ├─ Agent (agent.py)        │
+│                          │   └─ 局域网 MCP               │
+│                          │      (mcp/lan_server.py)     │
 ├──────────────────────────┴──────────────────────────────┤
 │              业务逻辑层 (tools/ + spider/)                │
 │   工具注册 ←→ 爬虫客户端 ←→ 飞书 SDK ←→ SQLite          │
