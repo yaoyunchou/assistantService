@@ -9,6 +9,8 @@
 - **验证**：`tests/unit/pinduoduo/test_erp_order_api.py`。本轮相关单测 `tests/unit/ai/test_lan_mcp.py`、`test_nest_mcp.py`、`tests/unit/test_websocket_connect.py`、`tests/unit/integrations/test_nest_client.py` 一并跑过。
 - **提交**：`feature/pdd-erp-fetch-speedup` 提交 `bec763e`，包含局域网 MCP、Nest 订单工具并入、Socket.IO 重连，以及本条 ERP fetch 加速。
 - **打包**：2026-12-23 09:22 用 `.venv` 重新打了 onedir，版本仍是 2.0.3。产物 `dist/如意助手/如意助手.exe`。打包前备份了 `logs`、`data`、`cookies`、`scheduler`、`config`、`app_config.toml`、`.env` 到 `dist_backup/20261223-prebuild/`，打包后已还原。打包过程结束了当时占用 dist 的 `如意助手.exe`。未编译安装包。`_internal/ai/mcp/guide.md` 已打入；PYZ 含 `ai.mcp.lan_server`、`ai.mcp.nest_api`、`mcp.server.mcpserver`。
+- **合并**：测试完成后，`feature/pdd-erp-fetch-speedup` 以 `--no-ff` 合入 `main`，合并提交 `70a1051`。合并后 `PINDUODUO_GOODS_SYNC_APPLY=0` 下 `pytest tests/unit -q` 全部通过。本地 `.env` 里该开关为 True 时，`test_to_dict_shape` 会按环境读到 `apply_enabled=True`，与本轮改动无关。
+- **主分支打包**：2026-12-23 11:49 在 `main` 上再次用 `.venv` 打了 onedir，版本仍是 2.0.3。产物 `dist/如意助手/如意助手.exe`。备份目录 `dist_backup/20261223-postmerge/`，打包后已还原运行数据。未编译安装包。本地 `main` 尚未推送到远程。
 
 ## 2026-12-01 - 局域网 MCP 并入 nest-cursor
 
