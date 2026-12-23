@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 from playwright.sync_api import Page
 
 from config import Config
+from spider.pinduoduo import erp_order_api
 from spider.pinduoduo.login_intercept import handle_pdd_login_intercept
 from utils.logger import get_logger
 
@@ -190,10 +191,42 @@ def fetch_pending_audit_rows(
     scroll_pause_ms: Optional[int] = None,
     evaluate_timeout_ms: float = 600_000.0,
 ) -> Dict[str, Any]:
-    """打开审核页并执行采集脚本，返回 rows（待审核列表）。"""
+    """打开审核页并抓取待审核列表（优先页内同源 fetch，失败自动回退 DOM 脚本）。"""
     blocked = _open_audit_page(page)
     if blocked:
         return blocked
+
+    if erp_order_api.is_fetch_api_enabled():
+        t0 = time.monotonic()
+        try:
+            api_res = erp_order_api.fetch_pending_audit_via_api(page)
+            if api_res.get('ok'):
+                rows = api_res.get('rows') or []
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
+                logger.info(
+                    'ERP 待审核 fetch 成功: %d 条 (pages=%s, total=%s, %dms)',
+                    len(rows), api_res.get('pages'), api_res.get('total'), elapsed_ms,
+                )
+                return {
+                    'success': True,
+                    'intercepted': False,
+                    'message': f'共 {len(rows)} 条待审核',
+                    'rows': rows,
+                    'source': 'erp_fetch_api',
+                    'extract': {
+                        'count': len(rows),
+                        'total': api_res.get('total'),
+                        'pages': api_res.get('pages'),
+                        'elapsed_ms': elapsed_ms,
+                        'log': [f'[fetch] /escort/order/list WAIT_CHECK 返回 {len(rows)} 条，耗时 {elapsed_ms}ms'],
+                    },
+                    'page_url': page.url,
+                }
+            logger.warning(
+                'ERP 待审核 fetch 失败，回退 DOM 脚本: %s', api_res.get('errors'),
+            )
+        except Exception as e:
+            logger.warning('ERP 待审核 fetch 异常，回退 DOM 脚本: %s', e)
 
     tbl = _wait_audit_table(page)
     if tbl:
@@ -349,6 +382,42 @@ def run_delivering_list_query(
                 '打开待发货页时被要求登录，请用拼多多 APP 扫码；二维码已返回前端展示，并已尝试飞书提醒。'
             ),
         )
+
+    if erp_order_api.is_fetch_api_enabled():
+        t0 = time.monotonic()
+        try:
+            api_res = erp_order_api.fetch_delivering_list_via_api(page)
+            if api_res.get('ok'):
+                rows = api_res.get('rows') or []
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
+                logger.info(
+                    'ERP 待发货列表 fetch 成功: %d 条 (pages=%s, total=%s, %dms)',
+                    len(rows), api_res.get('pages'), api_res.get('total'), elapsed_ms,
+                )
+                return {
+                    'success': True,
+                    'intercepted': False,
+                    'empty': len(rows) == 0,
+                    'message': '待发货列表当前为空' if not rows else f'已抓取 {len(rows)} 条（页内 fetch）',
+                    'rows': rows,
+                    'count': len(rows),
+                    'scroll': {'autoScroll': False, 'steps': 0, 'uniqueKeys': len(rows), 'via': 'erp_fetch_api'},
+                    'script_result': {
+                        'ok': True,
+                        'empty': len(rows) == 0,
+                        'source': 'erp_fetch_api',
+                        'pages': api_res.get('pages'),
+                        'total': api_res.get('total'),
+                        'elapsed_ms': elapsed_ms,
+                    },
+                    'page_url': page.url,
+                    'source': 'erp_fetch_api',
+                }
+            logger.warning(
+                'ERP 待发货列表 fetch 失败，回退 DOM 脚本: %s', api_res.get('errors'),
+            )
+        except Exception as e:
+            logger.warning('ERP 待发货列表 fetch 异常，回退 DOM 脚本: %s', e)
 
     source = _load_script_source(_DELIVERING_LIST_JS_PATH)
     args: Dict[str, Any] = {'source': source}
@@ -607,6 +676,69 @@ def fetch_delivered_today_printed_rows(
         return blocked
 
     delivered_url = Config.PINDUODUO_ERP_ORDER_DELIVERED_URL
+
+    # 默认「发货时间 / 今天」筛选时，优先走页内同源 fetch（失败自动回退 DOM 筛选脚本）
+    is_default_time_filter = (
+        (time_type is None or time_type == '发货时间')
+        and (date_shortcut is None or date_shortcut == '今天')
+    )
+    is_supported_print_filter = (
+        filter_print_status is None
+        or filter_print_status == '已打印快递单'
+        or filter_print_status == '__ALL__'
+    )
+    if (
+        erp_order_api.is_fetch_api_enabled()
+        and is_default_time_filter
+        and is_supported_print_filter
+    ):
+        t0 = time.monotonic()
+        try:
+            only_printed = filter_print_status != '__ALL__'
+            api_res = erp_order_api.fetch_delivered_today_printed_via_api(
+                page,
+                only_printed=only_printed,
+            )
+            if api_res.get('ok'):
+                rows = api_res.get('rows') or []
+                row_count = len(rows)
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
+                msg = f'共 {row_count} 条（页内 fetch）'
+                logger.info(
+                    'ERP 已发货今日单 fetch 成功: %d 条 (only_printed=%s, pages=%s, %dms)',
+                    row_count, only_printed, api_res.get('pages'), elapsed_ms,
+                )
+                result = {
+                    'success': True,
+                    'intercepted': False,
+                    'message': msg,
+                    'rows': rows,
+                    'count': row_count,
+                    'pageTotal': row_count,
+                    'incomplete': False,
+                    'source': 'erp_fetch_api',
+                    'extract': {
+                        'count': row_count,
+                        'pages': api_res.get('pages'),
+                        'api_total': api_res.get('api_total'),
+                        'elapsed_ms': elapsed_ms,
+                        'log': [f'[fetch] /escort/order/list SHIPPED 返回今日 {row_count} 条，耗时 {elapsed_ms}ms'],
+                    },
+                    'page_url': page.url,
+                }
+                _notify_delivered_printed_query(
+                    intercepted=False,
+                    success=True,
+                    message=msg,
+                    row_count=row_count,
+                    page_url=page.url or '',
+                )
+                return result
+            logger.warning(
+                'ERP 已发货今日单 fetch 失败，回退 DOM 脚本: %s', api_res.get('errors'),
+            )
+        except Exception as e:
+            logger.warning('ERP 已发货今日单 fetch 异常，回退 DOM 脚本: %s', e)
 
     # 表格未尽快出现时可能仍在登录页（URL 未含 login）
     try:

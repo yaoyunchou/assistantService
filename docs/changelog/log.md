@@ -1,5 +1,65 @@
 # 变更日志
 
+## 2026-12-23 - 拼多多 ERP 列表改走页内 fetch，打印发货等待缩短
+
+- **原因**：待审核、待发货、已发货今日单原来靠滚动 DOM 抓表，列表一长就慢。打印并发货脚本在点完后固定再等 10 秒，列表其实往往更早清空。
+- **改动**：新增 `src/spider/pinduoduo/erp_order_api.py`，在已打开的 ERP 页面里对 `/escort/order/list` 做同源 `fetch`（页面 SDK 自动带 `anti-content` 与 Cookie）。`erp_audit.py` 的待审核、待发货、已发货今日单优先走这条路径；失败或关闭开关时回退原来的 DOM 脚本。已发货仅在默认「发货时间 / 今天」筛选时走 fetch，自定义筛选仍用 DOM，避免筛选语义对不上。
+- **开关**：`PINDUODUO_ERP_USE_FETCH_API` 默认开启；设为 `0` / `false` 时直接走 DOM。翻页间隔默认 300ms，避免「操作太过频繁」。
+- **打印发货**：`pdd-erp-order-delivering-print-ship.js` 列表有行就立刻继续；空列表等到确认超时再判空。点「打印并发货」后最多轮询 10 秒，列表清空就提前返回。
+- **验证**：`tests/unit/pinduoduo/test_erp_order_api.py`。本轮相关单测 `tests/unit/ai/test_lan_mcp.py`、`test_nest_mcp.py`、`tests/unit/test_websocket_connect.py`、`tests/unit/integrations/test_nest_client.py` 一并跑过。
+- **提交**：`feature/pdd-erp-fetch-speedup` 提交 `bec763e`，包含局域网 MCP、Nest 订单工具并入、Socket.IO 重连，以及本条 ERP fetch 加速。
+- **打包**：2026-12-23 09:22 用 `.venv` 重新打了 onedir，版本仍是 2.0.3。产物 `dist/如意助手/如意助手.exe`。打包前备份了 `logs`、`data`、`cookies`、`scheduler`、`config`、`app_config.toml`、`.env` 到 `dist_backup/20261223-prebuild/`，打包后已还原。打包过程结束了当时占用 dist 的 `如意助手.exe`。未编译安装包。`_internal/ai/mcp/guide.md` 已打入；PYZ 含 `ai.mcp.lan_server`、`ai.mcp.nest_api`、`mcp.server.mcpserver`。
+
+## 2026-12-01 - 局域网 MCP 并入 nest-cursor
+
+- **原因**：Nest 云端的多多订单工具原来是单独的 stdio MCP `nest-cursor`，和如意局域网 MCP 各配一次。智能体要查在线助手、已发货库，或让 Nest 把审核/发货转发回助手时，得再开一个进程。
+- **改动**：`src/ai/mcp/nest_api.py` 把原工具注册进同一个 `8890/mcp`。名字不变：`auth_status`、`list_online_assistants`、`pdd_erp_audit_pending`、`pdd_erp_audit_submit`、`pdd_erp_audit_today`、`pdd_erp_today_printed`、`pdd_erp_delivering_pending_list`、`pdd_erp_delivering_print_ship`、`pdd_erp_presell_collect`、`pdd_erp_delivered_records`。
+- **鉴权**：优先 `NEST_API_DEVICE_KEY`，没有才用原来的 `NEST_DEVICE_KEY`。两把密钥分开，滑块和库存仍用原来的设备密钥。不传 `assistant_key` 时用本机的 `WS_CLIENT_ASSISTANT_KEY`。
+- **说明**：`src/ai/mcp/guide.md` 与 `docs/modules/mcp/局域网MCP.md`。
+- **验证**：`tests/unit/ai/test_nest_mcp.py`。正在运行的 exe 要重新打包并重启后才会带上这些工具。
+- **地址**：`NEST_API_BASE` 可以只写 `https://nestapi.xfysj.top`。`resolve_nest_api_base()` 发现路径里还没有 `/api/` 时补上 `/xcx/api/v1`。已经写了 `/xcx/api/v1` 或本地 `/api/v1` 的地址保持不变。
+- **打包**：2026-12-01 用 `.venv` 重新打了 onedir，版本仍是 2.0.3。产物 `dist/如意助手/如意助手.exe`。打包前关掉了正在运行的旧 exe。未编译安装包。
+- **实测**：11:31 启动这份 exe 后，`auth_status` 鉴权有效，地址解析为 `https://nestapi.xfysj.top/xcx/api/v1`。`list_online_assistants` 看到 `erp-001` 在线。`pdd_erp_delivered_records` 取到已发货库记录，含订单号、店铺和快递单号。未调用审核提交和打印发货。
+
+## 2026-11-26 - 局域网 MCP：窗口程序里 uvicorn 启动即崩溃
+
+- **现象**：`如意助手.exe` 已在 `127.0.0.1:8887` 提供网页，但 `8890` 没有监听。日志里也没有 MCP 启动或失败记录。
+- **不是漏打包**：打开 exe 内的 PYZ，`ai.mcp.lan_server`、`mcp.server.mcpserver`、`uvicorn`、`h11` 都在。`_internal` 里只有 `ai/mcp/guide.md`，是因为纯 Python 被压缩进 exe，不会散落成目录。
+- **原因**：`console=False` 时 `sys.stdout` 是 `None`。uvicorn 默认日志格式化调用 `sys.stdout.isatty()`，抛出 `AttributeError`。这个异常只 `print` 到没有控制台的窗口程序，所以文件日志是空的，端口也没绑上。
+- **改动**：`src/ai/mcp/lan_server.py` 使用 `log_config=None`，沿用应用自己的文件日志。组装失败和线程退出写入 app 日志。`src/app.py` 的启动异常同样写入日志。
+- **验证**：`tests/unit/ai/test_lan_mcp.py` 的 `test_windowed_exe_can_build_uvicorn_config`。
+- **打包**：2026-11-26 15:02 用 `.venv` 重新打了 onedir，版本仍是 2.0.3。产物 `dist/如意助手/如意助手.exe`。未编译 Inno Setup 安装包。
+- **实测**：15:04 启动这份 exe 后，`0.0.0.0:8890` 与 `127.0.0.1:8887` 同时在听。日志有「局域网 MCP 已启动」。对本机和 `192.168.3.73:8890/mcp` 做了 `initialize`；`call_app_api GET /health` 返回 200；`list_app_apis` 列出 119 个接口，待发货、待审核、预售、全部订单同步和 1688 订单都在。
+
+## 2026-11-26 - 局域网 MCP：给智能体的安装与使用说明
+
+- **文档**：[`docs/modules/mcp/局域网MCP.md`](../modules/mcp/局域网MCP.md)（与 `src/ai/mcp/guide.md` 同一份）。写明先看启动日志里的 `http://<局域网IP>:8890/mcp`，Cursor 的 `mcp.json` 只填 `url`，以及订单列表和页面内 `/escort/order/list` 怎么调。
+- **下发**：MCP 握手的 `instructions`、资源 `ruyi://guide`、工具 `get_usage_guide` 都返回这份说明，智能体连上就能读到。
+- **打包**：`main.spec` 把 `guide.md` 放进 `ai/mcp`。
+
+## 2026-11-26 - 局域网 MCP：操作现有爬虫浏览器和本应用接口
+
+- **能力**：应用启动后在 `8890` 提供 Streamable HTTP MCP（`http://<局域网IP>:8890/mcp`）。不登录。只接受回环和私网地址，不看 `X-Forwarded-For`。网页和 `/api` 仍只监听 `127.0.0.1`。
+- **浏览器**：工具走现有 `BrowserPool.execute`，不新开 Chrome。`browser_request` 在当前爬虫页面里请求同站接口，因此可以取拼多多 ERP 的 `POST /escort/order/list`（Flask 没有这条「把列表直接返回」的路由）。
+- **本应用接口**：`list_app_apis` / `call_app_api` 覆盖已注册的 `/api/*` 与 `/health`，包含待发货、待审核、预售、全部订单同步和 1688 订单列表。不接受带主机名的地址。
+- **代码**：`src/ai/mcp/lan_server.py`、`lan_guard.py`、`app_api.py`、`browser_tools.py`。`setup_app` 里启动；`main.py` / `web.py` / `dev.py` 退出时停止。开发热重载只在子进程监听。
+- **说明**：[`docs/modules/mcp/局域网MCP.md`](../modules/mcp/局域网MCP.md)
+- **验证**：`tests/unit/ai/test_lan_mcp.py`
+
+## 2026-11-23 - Socket.IO：打开即连接，握手失败后会重试
+
+- **现象**：打包程序连 `https://nestapi.xfysj.top/xcx/socket.io/?assistantKey=erp-001` 时，WebSocket 升级超过客户端超时，页面停在「未连接」。手动点「连接」也连不上。Nest 侧因此一直报未找到 `erp-001`。
+- **原因**：
+  1. `transports` 把 `websocket` 放在第一位。python-engineio 只使用第一项，升级一超时整次连接失败；默认请求超时 5 秒，这条升级大约要 7 秒。
+  2. `connect()` 开头调用 `disconnect()`，把自动重连关掉。启动和手动连接都只试一次。
+  3. `sio.connect()` 握手成功后就返回，状态线程立刻把 `connected` 清掉，管理器跟不上这条还活着的连接。
+- **改动**：`src/utils/websocket_client.py`
+  - 按 Socket.IO 顺序先做 HTTPS 握手，再升级为 WebSocket。升级失败时会话仍保留，`assistantKey` 已经登记。
+  - 请求超时改为 20 秒，给升级留出时间。
+  - 启动和手动「连接」都保持自动重连；只有点「断开」才停止。握手失败或连接断开后，每 10 分钟重新连接，直到连上。连上后清除上次的 `Connection error`，避免页面在已连接时仍显示失败。
+  - 握手成功后 `sio.wait()` 守住这条连接，状态与真实会话一致。
+- **验证**：`tests/unit/test_websocket_connect.py`。重新打包并重启如意助手后，WebSocket 页应从「未连接」变为「已连接」。
+
 ## 2026-11-16（续）- 建立主分支基线并约定分支工作流
 
 - **背景**：用户要求「后面尽量维护一个主分支 + 各个迭代分支，不然总是容易弄混淆」。

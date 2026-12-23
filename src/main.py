@@ -534,7 +534,13 @@ def cleanup():
     global browser_pool, tool_manager, tray_icon
     
     logger.info("正在清理资源...")
-    
+
+    try:
+        from ai.mcp.lan_server import stop_lan_mcp
+        stop_lan_mcp()
+    except Exception as e:
+        logger.debug(f"关闭局域网 MCP 时: {e}")
+
     # 断开 WebSocket 客户端
     try:
         from utils.websocket_client import get_websocket_client

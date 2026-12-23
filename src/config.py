@@ -69,6 +69,18 @@ class Config:
     HOST = '127.0.0.1'
     PORT = int(os.getenv('PORT', '8887'))          # 生产默认 8887
     DEV_PORT = int(os.getenv('DEV_PORT', '8886'))  # 开发默认 8886
+
+    # 局域网 MCP。网页和 /api 仍只监听 HOST（默认 127.0.0.1）。
+    # Agent 要操作本应用，走 MCP_PORT，不登录，非局域网地址会被拒绝。
+    _mcp_on = (os.getenv('MCP_ENABLED', '1') or '1').strip().lower()
+    MCP_ENABLED = _mcp_on not in ('0', 'false', 'no', 'off')
+    MCP_HOST = (os.getenv('MCP_HOST') or '0.0.0.0').strip() or '0.0.0.0'
+    try:
+        MCP_PORT = int(os.getenv('MCP_PORT') or '8890')
+    except ValueError:
+        MCP_PORT = 8890
+    if not 1 <= MCP_PORT <= 65535:
+        MCP_PORT = 8890
     
     # 浏览器配置
     # HEADLESS = True  # 是否使用无头模式
@@ -425,6 +437,10 @@ class Config:
     # Nest CMS REST（保留：nest_client 其他用途；AI 已迁移至 Banana Agent）
     NEST_API_BASE = os.getenv('NEST_API_BASE', '').strip().rstrip('/')
     NEST_DEVICE_KEY = os.getenv('NEST_DEVICE_KEY', '').strip()
+    # 局域网 MCP 调用 Nest 云端订单接口时优先用这把密钥，避免换掉 NEST_DEVICE_KEY
+    NEST_API_DEVICE_KEY = os.getenv('NEST_API_DEVICE_KEY', '').strip()
+    NEST_API_TOKEN = os.getenv('NEST_API_TOKEN', '').strip()
+    NEST_API_TIMEOUT_MS = int((os.getenv('NEST_API_TIMEOUT_MS') or '660000').strip() or '660000')
     NEST_USERNAME = os.getenv('NEST_USERNAME', '').strip()
     NEST_PASSWORD = os.getenv('NEST_PASSWORD', '').strip()
     NEST_JWT = os.getenv('NEST_JWT', '').strip()

@@ -55,24 +55,21 @@
     await sleep(400);
   }
 
-  /* ─── Step 1: 等待列表数据出现（最少 5s，最多 15s），再判定是否为空 ─── */
-  // 列表请求需要时间，过早判空会出现「明明有单也被判空」的情况；
-  // 这里保证至少 5s 的缓冲，期间一旦出现行就提前结束等待。
-  const MIN_WAIT_MS = 5000;
+  /* ─── Step 1: 等待列表数据出现（有行立即继续；为空时最多等 5s 防抖判空） ─── */
+  const EMPTY_CONFIRM_MS = 5000;
   const MAX_WAIT_MS = 15000;
   const tWait = Date.now();
   let rows = document.querySelectorAll(ROW_SEL);
   while (Date.now() - tWait < MAX_WAIT_MS) {
     rows = document.querySelectorAll(ROW_SEL);
+    if (rows.length > 0) break;
     const elapsed = Date.now() - tWait;
-    if (rows.length > 0 && elapsed >= MIN_WAIT_MS) break;
-    if (rows.length === 0 && elapsed >= MIN_WAIT_MS) {
-      // 至少等够 5s 后仍为空，再多观察一轮防抖（500ms）后判空
-      await sleep(500);
+    if (elapsed >= EMPTY_CONFIRM_MS) {
+      await sleep(300);
       rows = document.querySelectorAll(ROW_SEL);
       break;
     }
-    await sleep(400);
+    await sleep(250);
   }
   log.push(`列表加载等待 ${Date.now() - tWait}ms，行数=${rows.length}`);
 
@@ -137,13 +134,15 @@
   printAndShipBtn.click();
   log.push('已点击「打印并发货」');
 
-  /* ─── Step 6: 等待 10s 后检查列表 ─── */
-  log.push('等待 10s...');
-  await sleep(10000);
-
-  const remainRows = document.querySelectorAll(ROW_SEL).length;
+  /* ─── Step 6: 轮询检查列表清空（最多 10s，清空即提前返回） ─── */
+  const tCheck = Date.now();
+  let remainRows = document.querySelectorAll(ROW_SEL).length;
+  while (remainRows > 0 && Date.now() - tCheck < 10000) {
+    await sleep(400);
+    remainRows = document.querySelectorAll(ROW_SEL).length;
+  }
   const success = remainRows === 0;
-  log.push(`等待完毕，列表剩余 ${remainRows} 条，success=${success}`);
+  log.push(`等待 ${Date.now() - tCheck}ms，列表剩余 ${remainRows} 条，success=${success}`);
 
   return {
     ok: true,

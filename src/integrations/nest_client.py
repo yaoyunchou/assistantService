@@ -18,14 +18,32 @@ _cached_refresh_token: Optional[str] = None
 DEFAULT_NEST_API_BASE = 'https://nestapi.xfysj.top/xcx/api/v1'
 
 
+def normalize_nest_api_base(explicit: str) -> str:
+    """把站点根地址补成 REST 根路径。
+
+    ``https://nestapi.xfysj.top`` 会变成 ``.../xcx/api/v1``。
+    已经写了 ``/xcx/api/v1`` 或本地 ``/api/v1`` 的地址保持原样。
+    """
+    base = (explicit or '').strip().rstrip('/')
+    if not base:
+        return ''
+    from urllib.parse import urlparse
+
+    path = urlparse(base).path or ''
+    if '/api/' in path or path.rstrip('/').endswith('/api'):
+        return base
+    return f'{base}/xcx/api/v1'
+
+
 def resolve_nest_api_base() -> str:
-    """Nest REST 根路径（含 /xcx/api/v1）。"""
+    """Nest REST 根路径（含 /xcx/api/v1，或本地已写明的 /api/v1）。"""
     from config import Config
 
     explicit = (getattr(Config, 'NEST_API_BASE', None) or '').strip().rstrip('/')
     if explicit:
-        logger.debug('Nest API base (NEST_API_BASE): %s', explicit)
-        return explicit
+        base = normalize_nest_api_base(explicit)
+        logger.debug('Nest API base (NEST_API_BASE): %s', base)
+        return base
 
     host = (getattr(Config, 'WS_CLIENT_HOST', None) or '').strip().rstrip('/')
     if not host:

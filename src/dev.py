@@ -139,6 +139,11 @@ def main():
         logger.error("应用启动失败！", exc_info=True)
         logger.error("="*60)
     finally:
+        try:
+            from ai.mcp.lan_server import stop_lan_mcp
+            stop_lan_mcp()
+        except Exception:
+            pass
         # 关闭定时任务调度器
         try:
             from scheduler import shutdown_scheduler
