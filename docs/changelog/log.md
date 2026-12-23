@@ -7,6 +7,8 @@
 - **开关**：`PINDUODUO_ERP_USE_FETCH_API` 默认开启；设为 `0` / `false` 时直接走 DOM。翻页间隔默认 300ms，避免「操作太过频繁」。
 - **打印发货**：`pdd-erp-order-delivering-print-ship.js` 列表有行就立刻继续；空列表等到确认超时再判空。点「打印并发货」后最多轮询 10 秒，列表清空就提前返回。
 - **验证**：`tests/unit/pinduoduo/test_erp_order_api.py`。本轮相关单测 `tests/unit/ai/test_lan_mcp.py`、`test_nest_mcp.py`、`tests/unit/test_websocket_connect.py`、`tests/unit/integrations/test_nest_client.py` 一并跑过。
+- **提交**：`feature/pdd-erp-fetch-speedup` 提交 `bec763e`，包含局域网 MCP、Nest 订单工具并入、Socket.IO 重连，以及本条 ERP fetch 加速。
+- **打包**：2026-12-23 09:22 用 `.venv` 重新打了 onedir，版本仍是 2.0.3。产物 `dist/如意助手/如意助手.exe`。打包前备份了 `logs`、`data`、`cookies`、`scheduler`、`config`、`app_config.toml`、`.env` 到 `dist_backup/20261223-prebuild/`，打包后已还原。打包过程结束了当时占用 dist 的 `如意助手.exe`。未编译安装包。`_internal/ai/mcp/guide.md` 已打入；PYZ 含 `ai.mcp.lan_server`、`ai.mcp.nest_api`、`mcp.server.mcpserver`。
 
 ## 2026-12-01 - 局域网 MCP 并入 nest-cursor
 
