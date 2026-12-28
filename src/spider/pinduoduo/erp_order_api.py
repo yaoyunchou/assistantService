@@ -218,6 +218,18 @@ def _map_goods_list(item: Dict[str, Any]) -> List[Dict[str, Any]]:
     return goods
 
 
+def _merchant_receive_fen(item: Dict[str, Any]) -> Any:
+    """商家实收（分）。
+
+    ERP 页「实收」对应 ``orderAmount``：商品金额减去店铺优惠，平台优惠仍计入商家收入。
+    ``payAmount`` 是买家实付，平台优惠会把它压低，不能当作实收。
+    """
+    amount_raw = item.get('orderAmount')
+    if amount_raw is None:
+        amount_raw = item.get('payAmount')
+    return amount_raw
+
+
 def _extract_order_no(item: Dict[str, Any]) -> str:
     sn = str(item.get('decryptPlatformOrderSn') or '').strip()
     if sn:
@@ -232,13 +244,10 @@ def _extract_order_no(item: Dict[str, Any]) -> str:
 
 def map_audit_item_to_row(item: Dict[str, Any]) -> Dict[str, Any]:
     """将 /escort/order/list 单条记录映射为待审核列表行结构。"""
-    amount_raw = item.get('payAmount')
-    if amount_raw is None:
-        amount_raw = item.get('orderAmount')
     return {
         'orderNo': _extract_order_no(item),
         'shopName': str(item.get('mallName') or '').strip(),
-        'actualAmount': _format_amount_fen(amount_raw),
+        'actualAmount': _format_amount_fen(_merchant_receive_fen(item)),
         'goods': _map_goods_list(item),
     }
 
@@ -263,9 +272,6 @@ def map_delivering_item_to_row(item: Dict[str, Any]) -> Dict[str, Any]:
 def map_delivered_item_to_row(item: Dict[str, Any]) -> Dict[str, Any]:
     """将 /escort/order/list 单条记录映射为已发货列表行结构。"""
     goods = _map_goods_list(item)
-    amount_raw = item.get('payAmount')
-    if amount_raw is None:
-        amount_raw = item.get('orderAmount')
     shipping_name = str(item.get('shippingName') or '').strip()
     tracking_no = str(item.get('trackingNumber') or '').strip()
     express = ' '.join(p for p in (shipping_name, tracking_no) if p)
@@ -281,7 +287,7 @@ def map_delivered_item_to_row(item: Dict[str, Any]) -> Dict[str, Any]:
         'shippingTime': str(item.get('shippingTime') or '').strip(),
         'printStatus': '已打印快递单' if is_printed else '未打印快递单',
         'shopName': str(item.get('mallName') or '').strip(),
-        'actualAmount': _format_amount_fen(amount_raw),
+        'actualAmount': _format_amount_fen(_merchant_receive_fen(item)),
         'orderStatus': str(item.get('orderStatus') or item.get('finalStatus') or '').strip(),
     }
 
@@ -362,10 +368,14 @@ def fetch_delivering_list_via_api(
     page_size: int = DEFAULT_PAGE_SIZE,
     throttle_ms: int = DEFAULT_THROTTLE_MS,
 ) -> Dict[str, Any]:
-    """在 /erp/order/delivering 页面内通过 fetch 拉取待发货订单（WAIT_SHIP）。"""
+    """在 /erp/order/delivering 页面内拉取待打印列表。
+
+    待发货页当前表格对应 ``orderStatus=CHECKED``（已审核、尚未打单）。
+    ``WAIT_SHIP`` 会把历史未发货单一起拉回来，和页面上的待打印列表对不上。
+    """
     raw = _run_fetch(
         page,
-        order_status='WAIT_SHIP',
+        order_status='CHECKED',
         page_size=page_size,
         throttle_ms=throttle_ms,
     )

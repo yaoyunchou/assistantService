@@ -38,13 +38,30 @@ def test_map_audit_item_to_row():
     row = erp_order_api.map_audit_item_to_row(_sample_order())
     assert row['orderNo'] == '261031-445875514893656'
     assert row['shopName'] == '大鱼精选数码'
-    assert row['actualAmount'] == '¥11.80'
+    assert row['actualAmount'] == '¥14.80'
     assert len(row['goods']) == 1
     g = row['goods'][0]
     assert g['imgSrc'] == 'https://img.pddpic.com/a/b.jpeg'
     assert g['title'] == '乐沙儿麦香小麻花'
     assert g['spec'] == '麦香小麻花400g'
     assert g['qty'] == 2
+
+
+def test_fetch_delivering_list_uses_checked_status():
+    """待发货页列表是已审核待打印（CHECKED），不是历史 WAIT_SHIP。"""
+    fake_page = MagicMock()
+    fake_page.evaluate.return_value = {
+        'ok': True,
+        'items': [_sample_order(orderStatus='CHECKED', finalStatus='CHECKED', isPrintTracking=False)],
+        'total': 1,
+        'pages': 1,
+        'errors': [],
+    }
+    res = erp_order_api.fetch_delivering_list_via_api(fake_page)
+    payload = fake_page.evaluate.call_args[0][1]['basePayload']
+    assert payload['orderStatus'] == 'CHECKED'
+    assert res['ok'] is True
+    assert res['count'] == 1
 
 
 def test_map_delivering_item_to_row():
@@ -61,6 +78,23 @@ def test_map_delivered_item_to_row():
     assert row['express'] == '极兔速递 JT123456789'
     assert row['printStatus'] == '已打印快递单'
     assert row['shippingTime'] == '2026-12-23 10:15:00'
+    assert row['actualAmount'] == '¥14.80'
+
+
+def test_map_audit_amount_uses_merchant_receive_not_buyer_pay():
+    """平台优惠由平台补给商家：实收用 orderAmount，不用买家实付 payAmount。"""
+    row = erp_order_api.map_audit_item_to_row(_sample_order(
+        goodsAmount=6742,
+        orderAmount=6742,
+        payAmount=5242,
+        platformDiscount=1500,
+        sellerDiscount=0,
+    ))
+    assert row['actualAmount'] == '¥67.42'
+
+
+def test_map_audit_amount_falls_back_to_pay_amount():
+    row = erp_order_api.map_audit_item_to_row(_sample_order(orderAmount=None, payAmount=1180))
     assert row['actualAmount'] == '¥11.80'
 
 

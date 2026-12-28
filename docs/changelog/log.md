@@ -1,5 +1,19 @@
 # 变更日志
 
+## 2026-12-28 - 审核实收改为商家实收，不再用买家实付
+
+- **现象**：待审核列表「店铺 / 实收」在有平台优惠时偏低。例如订单 `261227-623577699970712`，ERP 页实收 ¥67.42，买家实付 ¥52.42，平台优惠 ¥15。
+- **原因**：页内 fetch 映射优先取了 `payAmount`（买家实付）。平台优惠由平台补贴，商家实收仍是 `orderAmount`。页面「店铺/实收金额」显示的也是 `orderAmount`。
+- **改动**：`map_audit_item_to_row` 与 `map_delivered_item_to_row` 改为优先 `orderAmount`，没有该字段时才回退 `payAmount`。DOM 兜底脚本本来就读页面「实收」，未改。
+- **验证**：`tests/unit/pinduoduo/test_erp_order_api.py`。当前正在跑的是打包版 `如意助手.exe`，要看到新金额需要用源码启动或重新打包。
+
+## 2026-12-23 - 待发货列表改为已审核待打印（CHECKED）
+
+- **现象**：待发货打印页拉列表得到 7382 条，页面上待发货只有 13 条。刷新两次都是 7382，页面卡在一张超长表上。
+- **原因**：`fetch_delivering_list_via_api` 用了 `orderStatus=WAIT_SHIP`。这个状态会把历史未发货单全部算进去。待发货页当前表格对应的是 `CHECKED`（已审核、还没打快递单）。当天实测：`CHECKED` 共 13 条，且都是 `isPrintTracking=false`，和页面「待发货(13)」一致；其中一单 `261223-682644007353237` 的审核时间是 15:15，就是刚提交审核的那批。
+- **改动**：待发货列表的页内 fetch 改为 `orderStatus=CHECKED`。打印并发货脚本仍操作页面上当前这批单，没有改点击流程。
+- **验证**：`tests/unit/pinduoduo/test_erp_order_api.py::test_fetch_delivering_list_uses_checked_status`。2026-12-23 15:45 重新打了 onedir，版本仍是 2.0.3。打包前备份到 `dist_backup/20261223-checked-fix/`，打完已还原运行数据。未编译安装包。
+
 ## 2026-12-23 - 拼多多 ERP 列表改走页内 fetch，打印发货等待缩短
 
 - **原因**：待审核、待发货、已发货今日单原来靠滚动 DOM 抓表，列表一长就慢。打印并发货脚本在点完后固定再等 10 秒，列表其实往往更早清空。
